@@ -1,8 +1,16 @@
-import type { NextRequest } from "next/server";
-import { isApiPath, isPublicPage, ROUTES } from "@/config/routes";
+import { NextResponse, type NextRequest } from "next/server";
+import {
+  isApiPath,
+  isPublicPage,
+  isSessionlessPage,
+  ROUTES,
+} from "@/config/routes";
 import { updateSession } from "@/lib/supabase/proxy";
 
 export async function proxy(request: NextRequest) {
+  // Game single-player lưu local: không cần session nên không gọi Supabase.
+  if (isSessionlessPage(request.nextUrl.pathname)) return NextResponse.next();
+
   const { isAuthenticated, response, redirect } = await updateSession(request);
   const { pathname, search } = request.nextUrl;
 

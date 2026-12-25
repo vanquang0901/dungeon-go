@@ -1,14 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { getSafeRedirectPath } from "@/lib/auth/redirect";
-import { isApiPath, isPublicPage, PUBLIC_PAGES, ROUTES } from "./routes";
+import {
+  isApiPath,
+  isPublicPage,
+  isSessionlessPage,
+  PUBLIC_PAGES,
+  ROUTES,
+} from "./routes";
 
 describe("phân loại đường dẫn", () => {
-  it("trang chủ và trang đăng nhập là public, còn lại mặc định là private", () => {
-    expect(PUBLIC_PAGES).toEqual([ROUTES.home, ROUTES.login]);
+  it("trang chủ, đăng nhập và game là public, còn lại mặc định là private", () => {
+    expect(PUBLIC_PAGES).toEqual([ROUTES.home, ROUTES.login, ROUTES.play]);
+    expect(isPublicPage(ROUTES.play)).toBe(true);
     expect(isPublicPage(ROUTES.home)).toBe(true);
     expect(isPublicPage(ROUTES.login)).toBe(true);
     expect(isPublicPage(ROUTES.dashboard)).toBe(false);
     expect(isPublicPage("/trang-chua-khai-bao")).toBe(false);
+  });
+
+  it("chỉ trang game bỏ qua session Supabase", () => {
+    expect(isSessionlessPage(ROUTES.play)).toBe(true);
+    expect(isSessionlessPage(ROUTES.home)).toBe(false);
+    expect(isSessionlessPage(ROUTES.dashboard)).toBe(false);
+    expect(isSessionlessPage("/play/khac")).toBe(false);
   });
 
   it("chỉ /apis và các đường dẫn con mới là API", () => {

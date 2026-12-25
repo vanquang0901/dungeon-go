@@ -1,0 +1,188 @@
+/**
+ * SaveManager: lưu local (GDD 13.1) bằng localStorage, có version để migrate.
+ * Tiến trình vĩnh viễn (GDD 10.2) nằm ở đây; nâng cấp trong run không được lưu.
+ */
+
+import { Rng } from "./rng";
+import { type Item, type Slot, STARTER_ITEMS } from "../data/equipment";
+import { baseOf, createItem } from "../game/items";
+import type { Appearance, WeaponKind } from "../render/chibi";
+
+export const SAVE_KEY = "eternal-rift-save-v1";
+export const INVENTORY_CAP = 72;
+
+export interface Settings {
+  music: number;
+  sfx: number;
+  shake: boolean;
+  damageNumbers: boolean;
+}
+
+export interface SaveData {
+  version: 1;
+  name: string;
+  character: Appearance;
+  level: number;
+  xp: number;
+  gold: number;
+  shards: number;
+  inventory: Item[];
+  equipped: Partial<Record<Slot, string>>;
+  /** Kinh nghiệm thuần thục theo từng loại vũ khí. */
+  mastery: Record<WeaponKind, number>;
+  difficulty: number;
+  difficultyUnlocked: number;
+  records: {
+    runs: number;
+    wins: number;
+    bestWave: number;
+    kills: number;
+    bossKills: number;
+    fastestWin: number;
+  };
+  settings: Settings;
+  seenHelp: boolean;
+}
+
+export const HAIR_COLORS = ["#8a5a3c", "#f2a36b", "#f4d27a", "#3d3a4f", "#e98fb0", "#8fc7e8", "#b9a2e8", "#e8e2d8"];
+export const EYE_COLORS = ["#2fa7b5", "#c2557a", "#5c8fd6", "#6fae58", "#b0782f", "#8a6fd1"];
+export const SKIN_COLORS = ["#fde0c4", "#fcd9b8", "#f2c39b", "#d9a07a", "#b97f5c", "#8f5f47"];
+
+export const PRESET_MALE: Appearance = { gender: "male", skin: "#fcd9b8", hair: "#8a5a3c", eyes: "#2fa7b5" };
+export const PRESET_FEMALE: Appearance = { gender: "female", skin: "#fde0c4", hair: "#f2a36b", eyes: "#c2557a" };
+
+export function newSave(): SaveData {
+  const rng = new Rng(20261226);
+  const inventory: Item[] = [];
+  const equipped: Partial<Record<Slot, string>> = {};
+  for (const s of STARTER_ITEMS) {
+    const it = createItem(s.baseId, "common", 1, rng);
+    it.isNew = false;
+    inventory.push(it);
+    if (s.equip) equipped[baseOf(it).slot] = it.uid;
+  }
+  return {
+    version: 1,
+    name: "Lữ Khách",
+    character: { ...PRESET_MALE },
+    level: 1,
+    xp: 0,
+    gold: 0,
+    shards: 0,
+    inventory,
+    equipped,
+    mastery: { sword: 0, greatsword: 0, bow: 0, staff: 0 },
+    difficulty: 0,
+    difficultyUnlocked: 0,
+    records: { runs: 0, wins: 0, bestWave: 0, kills: 0, bossKills: 0, fastestWin: 0 },
+    settings: { music: 0.6, sfx: 0.8, shake: true, damageNumbers: true },
+    seenHelp: false,
+  };
+}
+
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null;
+}
+
+/** Sửa save hỏng hoặc thiếu trường thay vì làm mất tiến trình của người chơi. */
+export function normalizeSave(raw: unknown): SaveData {
+  const fresh = newSave();
+  if (!isObject(raw) || raw.version !== 1) return fresh;
+  const s = { ...fresh, ...raw } as SaveData;
+  s.character = { ...fresh.character, ...(isObject(raw.character) ? raw.character : {}) } as Appearance;
+  s.mastery = { ...fresh.mastery, ...(isObject(raw.mastery) ? raw.mastery : {}) } as SaveData["mastery"];
+  s.records = { ...fresh.records, ...(isObject(raw.records) ? raw.records : {}) } as SaveData["records"];
+  s.settings = { ...fresh.settings, ...(isObject(raw.settings) ? raw.settings : {}) } as Settings;
+  s.inventory = Array.isArray(raw.inventory)
+    ? (raw.inventory as Item[]).filter((i) => isObject(i) && typeof i.uid === "string" && !!safeBase(i))
+    : fresh.inventory;
+  s.equipped = isObject(raw.equipped) ? { ...(raw.equipped as SaveData["equipped"]) } : {};
+  // Gỡ tham chiếu tới món đồ không còn tồn tại.
+  for (const slot of Object.keys(s.equipped) as Slot[]) {
+    const it = s.inventory.find((i) => i.uid === s.equipped[slot]);
+    if (!it || baseOf(it).slot !== slot) delete s.equipped[slot];
+  }
+  // Luôn phải có vũ khí chính.
+  if (!s.equipped.mainHand) {
+    let w = s.inventory.find((i) => baseOf(i).slot === "mainHand");
+    if (!w) {
+      w = createItem("weapon_iron_sword", "common", 1, new Rng(1));
+      w.isNew = false;
+      s.inventory.push(w);
+    }
+    s.equipped.mainHand = w.uid;
+  }
+  s.level = Math.max(1, Math.floor(Number(s.level) || 1));
+  s.xp = Math.max(0, Number(s.xp) || 0);
+  s.gold = Math.max(0, Math.floor(Number(s.gold) || 0));
+  s.shards = Math.max(0, Math.floor(Number(s.shards) || 0));
+  s.difficultyUnlocked = Math.max(0, Math.min(3, Math.floor(Number(s.difficultyUnlocked) || 0)));
+  s.difficulty = Math.max(0, Math.min(s.difficultyUnlocked, Math.floor(Number(s.difficulty) || 0)));
+  return s;
+}
+
+function safeBase(i: Item) {
+  try {
+    return baseOf(i);
+  } catch {
+    return null;
+  }
+}
+
+export function loadSave(): SaveData {
+  try {
+    const txt = window.localStorage.getItem(SAVE_KEY);
+    if (!txt) return newSave();
+    return normalizeSave(JSON.parse(txt));
+  } catch {
+    return newSave();
+  }
+}
+
+export function writeSave(save: SaveData) {
+  try {
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function hasSave() {
+  try {
+    return window.localStorage.getItem(SAVE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/* ------------------------------ cấp nhân vật ----------------------------- */
+
+export const MAX_LEVEL = 40;
+export const xpForLevel = (level: number) => Math.round(140 * Math.pow(level, 1.5));
+
+/** Cộng XP, trả về số cấp vừa lên. */
+export function addXp(save: SaveData, amount: number) {
+  let ups = 0;
+  save.xp += Math.max(0, Math.round(amount));
+  while (save.level < MAX_LEVEL && save.xp >= xpForLevel(save.level)) {
+    save.xp -= xpForLevel(save.level);
+    save.level += 1;
+    ups += 1;
+  }
+  if (save.level >= MAX_LEVEL) save.xp = Math.min(save.xp, xpForLevel(MAX_LEVEL));
+  return ups;
+}
+
+export const MAX_MASTERY = 10;
+export const masteryXpFor = (lv: number) => 400 + lv * 350;
+
+export function masteryLevel(xp: number) {
+  let lv = 0;
+  let rest = xp;
+  while (lv < MAX_MASTERY && rest >= masteryXpFor(lv)) {
+    rest -= masteryXpFor(lv);
+    lv += 1;
+  }
+  return { level: lv, rest, need: masteryXpFor(lv) };
+}

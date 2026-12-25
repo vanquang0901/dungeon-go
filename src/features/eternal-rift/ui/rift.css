@@ -1,0 +1,1747 @@
+/* Giao diện ETERNAL RIFT: storybook, bo tròn, viền nâu ấm, màu pastel. */
+
+.rift-root {
+  --ink: #4a2b29;
+  --ink-soft: #7a5a54;
+  --cream: #fff6e0;
+  --cream-2: #f6e6c6;
+  --cream-3: #ecd6ae;
+  --gold: #f2c14e;
+  --green: #8fd67a;
+  --red: #ff8a8a;
+  --violet: #c9a0ff;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #16212b;
+  color: var(--ink);
+  font-family: var(--font-rift), ui-rounded, "Nunito", system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.35;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.rift-root *,
+.rift-root *::before,
+.rift-root *::after {
+  box-sizing: border-box;
+}
+
+.rift-root h2,
+.rift-root h3,
+.rift-root p,
+.rift-root ul,
+.rift-root ol {
+  margin: 0;
+  padding: 0;
+}
+
+.rift-root ul,
+.rift-root ol {
+  list-style: none;
+}
+
+.rift-root button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.rift-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  outline: none;
+  cursor: crosshair;
+}
+
+.rift-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: radial-gradient(circle at 50% 45%, #2c4257 0%, #16212b 70%);
+  color: #f6ead8;
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: 0.02em;
+}
+
+.rift-loading-orb {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #b48cff, #7ee0ff, #ffd1f2, #b48cff);
+  -webkit-mask: radial-gradient(circle, transparent 46%, #000 48%);
+  mask: radial-gradient(circle, transparent 46%, #000 48%);
+  animation: rift-spin 1.1s linear infinite;
+}
+
+@keyframes rift-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ------------------------------- khung chung ------------------------------ */
+
+.rift-ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.rift-ui > * {
+  pointer-events: auto;
+}
+
+.rift-modal {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(34, 22, 40, 0.58);
+  backdrop-filter: blur(3px);
+  animation: rift-fade 0.18s ease-out;
+}
+
+.rift-modal-soft {
+  background: radial-gradient(ellipse at 50% 45%, rgba(34, 22, 40, 0.42) 0%, rgba(34, 22, 40, 0.74) 100%);
+  backdrop-filter: none;
+}
+
+@keyframes rift-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.rift-panel {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  padding: 20px 24px 22px;
+  background: linear-gradient(180deg, var(--cream) 0%, var(--cream-2) 100%);
+  border: 4px solid var(--ink);
+  border-radius: 28px;
+  box-shadow: 0 8px 0 rgba(74, 43, 41, 0.55), 0 24px 60px rgba(20, 10, 30, 0.45), inset 0 0 0 4px rgba(255, 255, 255, 0.55);
+  animation: rift-pop 0.26s cubic-bezier(0.2, 1.4, 0.4, 1);
+  scrollbar-width: thin;
+  scrollbar-color: var(--cream-3) transparent;
+}
+
+@keyframes rift-pop {
+  from {
+    transform: scale(0.92) translateY(10px);
+    opacity: 0;
+  }
+}
+
+.rift-panel h2 {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+}
+
+.rift-panel h3 {
+  margin: 12px 0 6px;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.rift-panel h3 small {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.rift-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.rift-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.rift-center {
+  justify-content: center;
+}
+
+.rift-gold {
+  color: #e09a1c;
+}
+
+.rift-empty {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.rift-note {
+  margin: 6px 0 0;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: #ffe9a8;
+  border: 2px solid var(--ink);
+  font-size: 13px;
+}
+
+/* --------------------------------- nút bấm -------------------------------- */
+
+.rift-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 8px 22px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: var(--gold);
+  box-shadow: 0 5px 0 var(--ink), inset 0 3px 0 rgba(255, 255, 255, 0.5);
+  font-size: 18px;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: transform 0.08s, box-shadow 0.08s, filter 0.12s;
+}
+
+.rift-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-2px);
+  box-shadow: 0 7px 0 var(--ink), inset 0 3px 0 rgba(255, 255, 255, 0.5);
+}
+
+.rift-btn:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--ink), inset 0 3px 0 rgba(255, 255, 255, 0.3);
+}
+
+.rift-btn:disabled {
+  cursor: not-allowed;
+  filter: grayscale(0.75);
+  opacity: 0.6;
+}
+
+.rift-btn:focus-visible,
+.rift-card:focus-visible,
+.rift-tile:focus-visible {
+  outline: 3px solid #7ee0ff;
+  outline-offset: 3px;
+}
+
+.rift-btn-green {
+  background: var(--green);
+}
+
+.rift-btn-red {
+  background: var(--red);
+}
+
+.rift-btn-violet {
+  background: var(--violet);
+}
+
+.rift-btn-plain {
+  background: #fffaf0;
+}
+
+.rift-btn-sm {
+  min-height: 36px;
+  padding: 4px 14px;
+  font-size: 14px;
+  box-shadow: 0 3px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+}
+
+.rift-btn-sm:hover:not(:disabled) {
+  box-shadow: 0 5px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+}
+
+.rift-btn .rift-icon {
+  margin: 0 -2px;
+}
+
+.rift-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  padding: 1px 7px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: #fffaf0;
+  box-shadow: 0 2px 0 var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.rift-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  pointer-events: none;
+}
+
+.rift-stars {
+  color: #e09a1c;
+  letter-spacing: 1px;
+}
+
+/* --------------------------------- tiêu đề -------------------------------- */
+
+.rift-title {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6vh 16px 7vh;
+  background: linear-gradient(180deg, rgba(30, 18, 50, 0.62) 0%, rgba(30, 18, 50, 0.08) 42%, rgba(30, 18, 50, 0.1) 60%, rgba(30, 18, 50, 0.72) 100%);
+}
+
+.rift-title-logo {
+  text-align: center;
+  animation: rift-float 4s ease-in-out infinite;
+}
+
+@keyframes rift-float {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.rift-logo-top,
+.rift-logo-main {
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: 0.06em;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 12px var(--ink);
+}
+
+.rift-logo-top {
+  font-size: clamp(38px, 7vw, 76px);
+  color: #fff3c9;
+  text-shadow: 0 7px 0 var(--ink);
+}
+
+.rift-logo-main {
+  font-size: clamp(84px, 17vw, 190px);
+  background: linear-gradient(180deg, #fff6c9 0%, #ffd75e 38%, #ff9ad5 70%, #b48cff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: #ffd75e;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 9px 0 #4a2b29) drop-shadow(0 0 34px rgba(180, 140, 255, 0.75));
+  -webkit-text-stroke: 0;
+}
+
+.rift-logo-sub {
+  margin-top: 14px;
+  display: inline-block;
+  padding: 5px 18px;
+  border-radius: 999px;
+  border: 3px solid var(--ink);
+  background: var(--cream);
+  font-size: clamp(13px, 1.8vw, 18px);
+  font-weight: 700;
+}
+
+.rift-title-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.rift-title-menu > .rift-btn:first-child {
+  min-height: 62px;
+  padding: 10px 40px;
+  font-size: 24px;
+  animation: rift-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes rift-pulse {
+  50% {
+    transform: scale(1.045);
+  }
+}
+
+.rift-title-save {
+  padding: 3px 14px;
+  border-radius: 999px;
+  background: rgba(30, 18, 50, 0.6);
+  color: #fff3e0;
+  font-size: 14px;
+}
+
+/* -------------------------------- hướng dẫn ------------------------------- */
+
+.rift-help {
+  width: 860px;
+}
+
+.rift-help-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 28px;
+  margin: 8px 0 16px;
+}
+
+.rift-keys {
+  border-collapse: separate;
+  border-spacing: 0 5px;
+}
+
+.rift-keys td {
+  padding: 0 10px 0 0;
+  font-size: 14px;
+  vertical-align: middle;
+}
+
+.rift-tips li {
+  position: relative;
+  margin-bottom: 8px;
+  padding-left: 22px;
+  font-size: 14.5px;
+}
+
+.rift-tips li::before {
+  content: "✦";
+  position: absolute;
+  left: 0;
+  color: #e09a1c;
+}
+
+/* -------------------------------- tạm dừng -------------------------------- */
+
+.rift-pause {
+  width: 400px;
+}
+
+.rift-pause h2 {
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.rift-slider,
+.rift-check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0;
+}
+
+.rift-slider span {
+  width: 86px;
+}
+
+.rift-slider input {
+  flex: 1;
+  accent-color: #e09a1c;
+}
+
+.rift-slider b {
+  width: 32px;
+  text-align: right;
+}
+
+.rift-check input {
+  width: 20px;
+  height: 20px;
+  accent-color: #e09a1c;
+}
+
+.rift-pause .rift-btn {
+  width: 100%;
+}
+
+.rift-pause .rift-row .rift-btn {
+  flex: 1;
+  width: auto;
+}
+
+/* -------------------------------- nâng cấp -------------------------------- */
+
+.rift-upgrade {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(1040px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 6px;
+}
+
+.rift-banner-title {
+  font-size: clamp(30px, 4.6vw, 50px);
+  font-weight: 800;
+  line-height: 1;
+  color: #ffe58a;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 9px var(--ink);
+  text-shadow: 0 5px 0 var(--ink);
+  animation: rift-pop 0.4s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+.rift-banner-title.rift-gold {
+  color: #fff3c9;
+}
+
+.rift-banner-sub {
+  padding: 3px 16px;
+  border-radius: 999px;
+  background: rgba(30, 18, 50, 0.6);
+  color: #fff3e0;
+  font-size: 14px;
+}
+
+.rift-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 2vw, 24px);
+  width: 100%;
+  margin: 8px 0 6px;
+  padding: 10px 6px 14px;
+}
+
+.rift-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 330px;
+  padding: 16px 16px 20px;
+  border: 4px solid var(--ink);
+  border-radius: 26px;
+  background: linear-gradient(180deg, var(--tier-light) 0%, var(--cream) 46%, var(--cream-2) 100%);
+  box-shadow: 0 8px 0 var(--ink), 0 0 0 4px var(--tier) inset, 0 16px 40px rgba(20, 10, 30, 0.4);
+  text-align: center;
+  transition: transform 0.14s cubic-bezier(0.2, 1.4, 0.4, 1), box-shadow 0.14s;
+  animation: rift-card-in 0.42s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+}
+
+@keyframes rift-card-in {
+  from {
+    transform: translateY(60px) scale(0.8) rotate(-4deg);
+    opacity: 0;
+  }
+}
+
+.rift-card:hover {
+  transform: translateY(-12px) scale(1.035);
+  box-shadow: 0 14px 0 var(--ink), 0 0 0 4px var(--tier) inset, 0 0 44px var(--tier-glow), 0 22px 46px rgba(20, 10, 30, 0.45);
+}
+
+.rift-card:active {
+  transform: translateY(2px) scale(0.99);
+}
+
+.rift-card-t4::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.75) 48%, transparent 62%);
+  background-size: 260% 100%;
+  animation: rift-shine 2.4s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes rift-shine {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -130% 0;
+  }
+}
+
+.rift-card-tier {
+  padding: 2px 16px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: var(--tier);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.rift-card-icon {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  margin: 6px 0 2px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 38%, #ffffff 0%, var(--tier-light) 62%, var(--tier) 100%);
+  box-shadow: 0 0 26px var(--tier-glow);
+}
+
+.rift-card-name {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.rift-card-tags {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--tier-dark);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.rift-card-desc {
+  flex: 1;
+  font-size: 15px;
+  line-height: 1.32;
+}
+
+.rift-card-foot {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.rift-card-key {
+  position: absolute;
+  bottom: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 14px;
+}
+
+.rift-build {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: 760px;
+}
+
+.rift-build-chip {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 2.5px solid var(--ink);
+  border-radius: 12px;
+  background: var(--cream);
+  box-shadow: inset 0 0 0 2.5px var(--tier);
+}
+
+.rift-build-chip b {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  padding: 0 4px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--gold);
+  font-size: 11px;
+}
+
+/* --------------------------------- kết quả -------------------------------- */
+
+.rift-result-bg.is-win {
+  background: radial-gradient(ellipse at 50% 30%, rgba(255, 215, 94, 0.36) 0%, rgba(34, 22, 40, 0.72) 70%);
+}
+
+.rift-result-bg.is-lose {
+  background: radial-gradient(ellipse at 50% 30%, rgba(120, 60, 90, 0.42) 0%, rgba(24, 14, 30, 0.82) 70%);
+}
+
+.rift-result {
+  width: 820px;
+}
+
+.rift-result-title {
+  text-align: center;
+  font-size: 40px !important;
+}
+
+.rift-result-sub {
+  margin: 4px 0 12px !important;
+  text-align: center;
+}
+
+.rift-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: #9fe3a8;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.rift-badge-gold {
+  background: var(--gold);
+}
+
+.rift-result-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.rift-result-stats > div,
+.rift-statgrid > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 12px;
+  border-radius: 10px;
+  font-size: 14.5px;
+}
+
+.rift-result-stats > div:nth-child(odd) {
+  background: rgba(74, 43, 41, 0.07);
+}
+
+.rift-result-rewards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  align-content: start;
+}
+
+.rift-reward {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 8px;
+  padding: 6px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  background: #fffaf0;
+}
+
+.rift-reward b {
+  font-size: 19px;
+  line-height: 1;
+}
+
+.rift-reward span {
+  grid-column: 2;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.rift-reward .rift-icon {
+  grid-row: span 2;
+}
+
+.rift-levelup {
+  grid-column: span 2;
+  padding: 4px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: #9fe3f0;
+  text-align: center;
+  font-weight: 800;
+  animation: rift-pulse 1.4s ease-in-out infinite;
+}
+
+.rift-unlock {
+  background: #ffb3c7;
+}
+
+.rift-loot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.rift-result > .rift-row {
+  margin-top: 16px;
+}
+
+/* ---------------------------------- ô đồ ---------------------------------- */
+
+.rift-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  border: 3px solid var(--rar-dark);
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--rar-light) 0%, color-mix(in srgb, var(--rar) 55%, #fff) 100%);
+  box-shadow: 0 3px 0 var(--ink);
+  transition: transform 0.08s;
+}
+
+.rift-tile img {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.rift-tile:hover {
+  transform: translateY(-2px) scale(1.05);
+  z-index: 1;
+}
+
+.rift-tile.is-selected {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px #7ee0ff, 0 3px 0 var(--ink);
+}
+
+.rift-tile.is-dim {
+  opacity: 0.45;
+}
+
+.rift-tile-star,
+.rift-tile-enh,
+.rift-tile-eq,
+.rift-tile-new {
+  position: absolute;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.rift-tile-star {
+  left: 2px;
+  bottom: 0;
+  color: #e09a1c;
+  -webkit-text-stroke: 2.5px #fff;
+  paint-order: stroke fill;
+  letter-spacing: -1px;
+}
+
+.rift-tile-enh {
+  right: 2px;
+  bottom: 0;
+  color: #fff;
+  -webkit-text-stroke: 3px var(--ink);
+  paint-order: stroke fill;
+  font-size: 12px;
+}
+
+.rift-tile-eq {
+  top: -6px;
+  left: -6px;
+  padding: 0 5px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--green);
+}
+
+.rift-tile-new {
+  top: -7px;
+  right: -7px;
+  padding: 0 5px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: #ff9ad5;
+  font-size: 9px;
+  animation: rift-pulse 1s ease-in-out infinite;
+}
+
+.rift-detail {
+  padding: 10px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  background: #fffaf0;
+  box-shadow: inset 0 0 0 3px var(--rar);
+}
+
+.rift-detail-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.rift-detail-name {
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.rift-detail-sub {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.rift-rar {
+  font-weight: 800;
+  color: var(--rar-dark);
+}
+
+.rift-detail-power {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 4px;
+  font-size: 14px;
+}
+
+.rift-detail-power b {
+  font-size: 18px;
+}
+
+.is-up {
+  color: #3f9a4a;
+  font-weight: 800;
+}
+
+.is-down {
+  color: #d1495b;
+  font-weight: 800;
+}
+
+.rift-detail-stats li {
+  padding: 1px 0;
+  font-size: 14.5px;
+}
+
+.rift-detail-stats .is-main {
+  font-weight: 800;
+}
+
+.rift-detail-stats .is-affix {
+  color: #3d77bd;
+}
+
+.rift-detail-stats .is-affix::before {
+  content: "◆ ";
+  font-size: 10px;
+}
+
+.rift-detail-cmp {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 2px dashed var(--cream-3);
+  font-size: 12.5px;
+}
+
+.rift-detail-set {
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(74, 43, 41, 0.07);
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.rift-detail-set .is-on {
+  color: #3f9a4a;
+  font-weight: 800;
+}
+
+.rift-detail-flavor {
+  margin-top: 6px !important;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+/* --------------------------------- túi đồ --------------------------------- */
+
+.rift-inv {
+  display: flex;
+  flex-direction: column;
+  width: 1120px;
+  height: min(780px, calc(100dvh - 36px));
+}
+
+.rift-inv-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+
+.rift-inv-head h2 {
+  flex: 1;
+}
+
+.rift-wallet {
+  display: flex;
+  gap: 8px;
+}
+
+.rift-wallet span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 12px 2px 6px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: #fffaf0;
+  font-weight: 800;
+}
+
+.rift-inv-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 250px minmax(0, 1fr) 310px;
+  gap: 16px;
+  min-height: 0;
+  margin-top: 10px;
+}
+
+.rift-doll {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.rift-chibi {
+  display: block;
+  flex: none;
+}
+
+.rift-doll-slots {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px 8px;
+}
+
+.rift-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.rift-slot small {
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  text-align: center;
+  line-height: 1.1;
+}
+
+.rift-slot-empty {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 3px dashed var(--cream-3);
+  border-radius: 14px;
+  color: var(--ink-soft);
+}
+
+.rift-slot.is-blocked {
+  opacity: 0.6;
+}
+
+.rift-statgrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 6px;
+  width: 100%;
+}
+
+.rift-statgrid > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 2px 7px;
+  font-size: 12.5px;
+  white-space: nowrap;
+  border-radius: 7px;
+  background: rgba(74, 43, 41, 0.06);
+}
+
+.rift-statgrid > div.is-wide {
+  grid-column: span 2;
+  font-size: 15px;
+  background: rgba(242, 193, 78, 0.28);
+}
+
+.rift-statgrid span {
+  color: var(--ink-soft);
+}
+
+.rift-bag {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.rift-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.rift-tabs button {
+  padding: 2px 11px;
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  background: #fffaf0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.rift-tabs button.is-on {
+  background: var(--gold);
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.rift-bag-count {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.rift-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  justify-items: center;
+  gap: 10px 6px;
+  align-content: start;
+  min-height: 180px;
+  padding: 12px 8px;
+  overflow: auto;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  background: rgba(74, 43, 41, 0.09);
+  scrollbar-width: thin;
+}
+
+.rift-inspect {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 2px 6px;
+  scrollbar-width: thin;
+}
+
+.rift-inspect-empty {
+  padding: 14px;
+  border: 3px dashed var(--cream-3);
+  border-radius: 18px;
+}
+
+.rift-inspect-empty p + p {
+  margin-top: 8px;
+}
+
+.rift-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rift-actions .rift-btn {
+  width: 100%;
+  white-space: normal;
+}
+
+/* ------------------------------ chọn vũ khí ------------------------------- */
+
+.rift-loadout {
+  width: 980px;
+}
+
+.rift-weapons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rift-weapon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 8px 6px;
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  background: #fffaf0;
+  box-shadow: 0 4px 0 var(--ink);
+  transition: transform 0.1s;
+}
+
+.rift-weapon:hover {
+  transform: translateY(-3px);
+}
+
+.rift-weapon.is-on {
+  background: color-mix(in srgb, var(--wc) 34%, #fffaf0);
+  box-shadow: 0 4px 0 var(--ink), inset 0 0 0 4px var(--wc);
+}
+
+.rift-weapon b {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.rift-weapon span,
+.rift-weapon i {
+  font-size: 12.5px;
+  font-style: normal;
+  color: var(--ink-soft);
+}
+
+.rift-loadout-body {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 18px;
+  margin-top: 12px;
+}
+
+.rift-loadout-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.rift-ratings {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+}
+
+.rift-ratings > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+}
+
+.rift-meter {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.rift-meter i {
+  width: 20px;
+  height: 11px;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  background: rgba(74, 43, 41, 0.12);
+}
+
+.rift-loadout-info h3 {
+  margin-top: 0;
+  font-size: 24px;
+  -webkit-text-stroke: 0.6px var(--ink);
+}
+
+.rift-tagline {
+  margin-bottom: 8px !important;
+  color: var(--ink-soft);
+}
+
+.rift-abilities li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 10px;
+  border-radius: 14px;
+}
+
+.rift-abilities li:nth-child(odd) {
+  background: rgba(74, 43, 41, 0.07);
+}
+
+.rift-abilities li b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15.5px;
+}
+
+.rift-abilities li small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.rift-abilities li span {
+  display: block;
+  font-size: 13.5px;
+  line-height: 1.25;
+}
+
+.rift-abilities .is-passive {
+  background: rgba(242, 193, 78, 0.25) !important;
+}
+
+.rift-mastery {
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.rift-mastery i {
+  display: block;
+  height: 12px;
+  margin-top: 3px;
+  overflow: hidden;
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  background: rgba(74, 43, 41, 0.14);
+}
+
+.rift-mastery i b {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #7ee0ff, #b48cff);
+}
+
+.rift-portal-foot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 3px dashed var(--cream-3);
+}
+
+.rift-portal-left {
+  display: grid;
+  flex: 1;
+  gap: 7px;
+  min-width: 0;
+}
+
+.rift-diffs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rift-diff {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 10px;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: #fffaf0;
+  text-align: left;
+}
+
+.rift-diff b {
+  font-size: 15px;
+  color: color-mix(in srgb, var(--dc) 70%, #000);
+}
+
+.rift-diff span {
+  font-size: 11.5px;
+  line-height: 1.2;
+  color: var(--ink-soft);
+}
+
+.rift-diff.is-on {
+  background: color-mix(in srgb, var(--dc) 30%, #fffaf0);
+  box-shadow: inset 0 0 0 3px var(--dc), 0 3px 0 var(--ink);
+}
+
+.rift-diff:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.rift-portal-foot > .rift-btn {
+  flex: none;
+  min-height: 64px;
+  font-size: 21px;
+  animation: rift-pulse 1.6s ease-in-out infinite;
+}
+
+.rift-wavestrip {
+  display: flex;
+  gap: 4px;
+}
+
+.rift-wavestrip span {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  height: 24px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: #fffaf0;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.rift-wavestrip .is-special {
+  background: #c9e8ff;
+}
+
+.rift-wavestrip .is-boss {
+  background: #ffb3c7;
+}
+
+/* -------------------------------- nhân vật -------------------------------- */
+
+.rift-char {
+  width: 1000px;
+}
+
+.rift-char-body {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr) 280px;
+  gap: 18px;
+}
+
+.rift-char-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.rift-dir {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.rift-field {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.rift-field input[type="text"] {
+  width: 100%;
+  padding: 6px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: #fffaf0;
+  font: inherit;
+  font-weight: 800;
+  color: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.rift-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.rift-swatches button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  transition: transform 0.08s;
+}
+
+.rift-swatches button:hover {
+  transform: scale(1.12);
+}
+
+.rift-swatches button.is-on {
+  box-shadow: 0 0 0 3px var(--cream), 0 0 0 6px #7ee0ff;
+}
+
+.rift-char-stats h3:first-child {
+  margin-top: 0;
+}
+
+/* ---------------------------- Tab: hành trình ---------------------------- */
+
+.rift-tab {
+  width: 900px;
+}
+
+.rift-tab-grid {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  gap: 20px;
+  margin: 10px 0 14px;
+}
+
+.rift-waves li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 3px;
+  padding: 2px 10px 2px 4px;
+  border: 2.5px solid transparent;
+  border-radius: 999px;
+  font-size: 13.5px;
+  color: var(--ink-soft);
+}
+
+.rift-waves li b {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #fffaf0;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.rift-waves li i {
+  font-size: 11.5px;
+  font-style: normal;
+}
+
+.rift-waves li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rift-waves li.is-done {
+  color: #3f9a4a;
+}
+
+.rift-waves li.is-done b {
+  background: var(--green);
+}
+
+.rift-waves li.is-boss b {
+  background: #ffb3c7;
+}
+
+.rift-waves li.is-now {
+  border-color: var(--ink);
+  background: var(--gold);
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.rift-picklist {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 10px;
+  max-height: 240px;
+  overflow: auto;
+}
+
+.rift-picklist li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  border-radius: 12px;
+  box-shadow: inset 3px 0 0 var(--tier);
+  background: rgba(74, 43, 41, 0.06);
+}
+
+.rift-picklist li b {
+  display: block;
+  font-size: 13.5px;
+}
+
+.rift-picklist li span {
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.2;
+  color: var(--ink-soft);
+}
+
+/* ------------------------------- nút góc màn ------------------------------ */
+
+.rift-corner {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  gap: 6px;
+}
+
+.rift-corner button {
+  min-width: 38px;
+  height: 38px;
+  padding: 0 11px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: rgba(255, 246, 224, 0.92);
+  box-shadow: 0 3px 0 var(--ink);
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.rift-corner button.is-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  padding: 0;
+}
+
+.rift-notice {
+  position: absolute;
+  left: 50%;
+  top: 18px;
+  z-index: 30;
+  max-width: min(560px, 90%);
+  padding: 6px 18px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: #fffaf0;
+  box-shadow: 0 4px 0 var(--ink);
+  font-weight: 800;
+  text-align: center;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: rift-notice 2.4s ease forwards;
+}
+
+@keyframes rift-notice {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -14px) scale(0.9);
+  }
+  10% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1.04);
+  }
+  16% {
+    transform: translate(-50%, 0) scale(1);
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+
+.rift-corner button:hover {
+  background: var(--gold);
+  transform: translateY(-2px);
+}
+
+/* -------------------------------- co giãn -------------------------------- */
+
+@media (max-width: 1000px), (max-height: 720px) {
+  .rift-root {
+    font-size: 14px;
+  }
+
+  .rift-panel {
+    padding: 14px 16px 16px;
+    border-radius: 22px;
+  }
+
+  .rift-panel h2 {
+    font-size: 23px;
+  }
+
+  .rift-inv-body {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  .rift-inspect {
+    grid-column: span 2;
+  }
+
+  .rift-char-body {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+
+  .rift-char-stats {
+    grid-column: span 2;
+  }
+
+  .rift-card {
+    min-height: 270px;
+    padding: 12px 10px 18px;
+  }
+
+  .rift-card-icon {
+    width: 86px;
+    height: 86px;
+  }
+
+  .rift-card-icon img {
+    width: 62px;
+    height: 62px;
+  }
+
+  .rift-card-name {
+    font-size: 18px;
+  }
+
+  .rift-card-desc {
+    font-size: 13.5px;
+  }
+}
+
+@media (max-width: 720px) {
+  .rift-help-grid,
+  .rift-result-grid,
+  .rift-tab-grid,
+  .rift-loadout-body,
+  .rift-inv-body,
+  .rift-char-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rift-inspect,
+  .rift-char-stats {
+    grid-column: auto;
+  }
+
+  .rift-weapons,
+  .rift-diffs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rift-portal-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rift-root *,
+  .rift-root *::before,
+  .rift-root *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
