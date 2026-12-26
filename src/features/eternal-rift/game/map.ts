@@ -5,6 +5,7 @@
  */
 
 import { Rng } from "../core/rng";
+import { STATION_ART, STATION_KINDS, type StationKind } from "../render/stations";
 
 export type PropKind =
   | "tree"
@@ -27,9 +28,15 @@ export type PropKind =
   | "chest"
   | "anvil"
   | "rack"
-  | "mirror";
+  | "mirror"
+  | "station"
+  | "racegate"
+  | "npc";
 
-export type InteractKind = "portal" | "bag" | "weapons" | "character";
+export type InteractKind =
+  | "portal" | "bag" | "weapons" | "character"
+  | "board" | "ranch" | "expedition" | "journal" | "runes"
+  | `mini:${import("../mini/types").MiniId}`;
 
 export interface Prop {
   kind: PropKind;
@@ -45,6 +52,12 @@ export interface Prop {
   alpha: number;
   interact?: InteractKind;
   label?: string;
+  /** Trạm của Rift Haven (khi `kind` là "station"). */
+  station?: StationKind;
+  /** Khoảng cách tối đa để bấm F; mặc định 130. */
+  reach?: number;
+  /** Khoá của người trông coi trong `NPCS` (khi `kind` là "npc"). */
+  npc?: string;
 }
 
 export interface Obstacle {
@@ -73,6 +86,9 @@ export interface GameMap {
   start: { x: number; y: number };
   altarR: number;
   seed: number;
+  /** Lối mòn và bãi đất nện vẽ vào nền (chỉ sảnh dùng). */
+  paths?: { x0: number; y0: number; x1: number; y1: number; w: number }[];
+  plazas?: { x: number; y: number; rx: number; ry: number }[];
 }
 
 /** Giá trị siêu-elip: ≤ 1 là nằm trong arena. */
@@ -263,51 +279,172 @@ export function createDungeonMap(seed: number): GameMap {
   return map;
 }
 
+/** Thứ tự cố định của các trạm; `Prop.variant` của trạm là chỉ số trong mảng này. */
+export { STATION_KINDS };
+
+/** Một trạm của Rift Haven: hình vẽ, chỗ đứng và việc sẽ mở khi bấm F. */
+interface StationSpot {
+  station: StationKind;
+  x: number;
+  y: number;
+  interact: InteractKind;
+  label: string;
+  flip?: boolean;
+  /** Chỗ đứng của người trông coi, tính từ chân trạm. Bỏ trống = bên phải phía trước. */
+  npc?: [number, number];
+}
+
+/**
+ * Rift Haven: trại giữa rừng, chia bốn khu quanh quảng trường lửa trại.
+ * Bắc là cổng Rift, tây là khu Thu Thập (có hồ câu), đông là Thao Trường,
+ * đông nam là xưởng Chế Tác, tây nam là khu Thú Cưng và trại Thám Hiểm.
+ */
+/*
+ * Bố cục tính theo màn hình: trục y của thế giới bị ép còn một nửa (ISO_Y), nên hai trạm cùng cột
+ * phải cách nhau khoảng 480 đơn vị theo y mới không che nhau, còn theo x chỉ cần khoảng 320.
+ */
+const HAVEN_SPOTS: StationSpot[] = [
+  // quảng trường
+  { station: "board", x: 320, y: -330, interact: "board", label: "Bảng Phiêu Lưu" },
+  { station: "journal", x: -300, y: -330, interact: "journal", label: "Sổ Tay" },
+  // khu Thu Thập (tây)
+  { station: "fishing", x: -871, y: -752, interact: "mini:fishing", label: "Câu Cá", npc: [70, 64] },
+  { station: "mining", x: -1300, y: -180, interact: "mini:mining", label: "Mỏ Tinh Thạch" },
+  { station: "woodcut", x: -1010, y: 350, interact: "mini:woodcut", label: "Đốn Gỗ" },
+  { station: "dig", x: -670, y: -200, interact: "mini:dig", label: "Đào Kho Báu" },
+  // Thao Trường (đông)
+  { station: "archery", x: 960, y: -700, interact: "mini:archery", label: "Bắn Cung" },
+  { station: "sword", x: 1320, y: -200, interact: "mini:sword", label: "Luyện Kiếm", npc: [-126, 40] },
+  { station: "slime", x: 700, y: -150, interact: "mini:slime", label: "Đập Slime" },
+  { station: "dodge", x: 1090, y: 330, interact: "mini:dodge", label: "Đấu Trường Né" },
+  // xưởng Chế Tác (đông nam)
+  { station: "forge", x: 470, y: 560, interact: "mini:forge", label: "Lò Rèn" },
+  { station: "alchemy", x: 740, y: 1110, interact: "mini:alchemy", label: "Vạc Giả Kim" },
+  { station: "rune", x: 1110, y: 880, interact: "mini:rune", label: "Giải Cổ Ngữ", npc: [-122, 40] },
+  { station: "runes", x: 790, y: 470, interact: "runes", label: "Bia Cổ Ngữ" },
+  // khu Thú Cưng và Thám Hiểm (tây nam)
+  { station: "petrace", x: -790, y: 900, interact: "ranch", label: "Chuồng Thú" },
+  { station: "expedition", x: -60, y: 900, interact: "expedition", label: "Trại Thám Hiểm" },
+];
+
 export function createHubMap(): GameMap {
   const rng = new Rng(77);
   const map: GameMap = {
-    id: "hub_wanderer_camp",
-    name: "Trại Lữ Khách",
+    id: "hub_rift_haven",
+    name: "Rift Haven",
     kind: "hub",
-    ax: 640,
-    ay: 640,
+    ax: 1650,
+    ay: 1500,
     pow: 2.2,
     obstacles: [],
     props: [],
-    pond: null,
+    pond: { x: -1100, y: -760, rx: 220, ry: 150 },
     start: { x: 0, y: 235 },
     altarR: 0,
     seed: 77,
+    paths: [
+      { x0: 0, y0: 190, x1: 0, y1: -900, w: 56 }, // trục chính lên cổng Rift
+      { x0: -60, y0: 30, x1: -560, y1: 60, w: 44 }, // sang khu Thu Thập
+      { x0: -560, y0: 60, x1: -980, y1: 40, w: 42 },
+      { x0: -980, y0: 40, x1: -1190, y1: -70, w: 36 },
+      { x0: -980, y0: 40, x1: -990, y1: 250, w: 36 },
+      { x0: -700, y0: 55, x1: -690, y1: -80, w: 34 },
+      { x0: -900, y0: 40, x1: -830, y1: -640, w: 36 },
+      { x0: 60, y0: 10, x1: 560, y1: 60, w: 44 }, // sang Thao Trường
+      { x0: 560, y0: 60, x1: 1000, y1: 40, w: 42 },
+      { x0: 1000, y0: 40, x1: 980, y1: -590, w: 36 },
+      { x0: 1000, y0: 40, x1: 1200, y1: -110, w: 36 },
+      { x0: 1000, y0: 40, x1: 1060, y1: 220, w: 36 },
+      { x0: 700, y0: 55, x1: 700, y1: -30, w: 34 },
+      { x0: 40, y0: 120, x1: 200, y1: 640, w: 44 }, // xuống xưởng Chế Tác
+      { x0: 200, y0: 640, x1: 740, y1: 860, w: 42 },
+      { x0: 740, y0: 860, x1: 980, y1: 880, w: 36 },
+      { x0: 740, y0: 860, x1: 745, y1: 1000, w: 34 },
+      { x0: 740, y0: 860, x1: 785, y1: 580, w: 34 },
+      { x0: 330, y0: 690, x1: 400, y1: 640, w: 32 },
+      { x0: -30, y0: 160, x1: -70, y1: 760, w: 42 }, // xuống trại Thám Hiểm
+      { x0: -75, y0: 640, x1: -480, y1: 830, w: 40 }, // sang khu Thú Cưng
+      { x0: -480, y0: 830, x1: -680, y1: 880, w: 36 },
+    ],
+    plazas: [
+      { x: -70, y: 40, rx: 200, ry: 180 },
+      { x: 0, y: -950, rx: 170, ry: 150 },
+      { x: -980, y: 40, rx: 140, ry: 130 },
+      { x: 1000, y: 40, rx: 140, ry: 130 },
+      { x: 740, y: 860, rx: 140, ry: 130 },
+      { x: -470, y: 900, rx: 190, ry: 160 },
+    ],
   };
   const put = (p: Prop, r = 0) => {
     map.props.push(p);
     if (r > 0) map.obstacles.push({ x: p.x, y: p.y, r });
+    return p;
   };
-  put(prop("portal", 0, -400, { interact: "portal", label: "Vào Rift" }), 0);
-  put(prop("tent", -330, -170, { tall: true, interact: "character", label: "Nhân vật" }), 78);
+  // --- cổng Rift và trại lữ khách ở giữa
+  put(prop("portal", 0, -960, { interact: "portal", label: "Vào Rift" }), 0);
+  put(prop("tent", -500, -720, { tall: true, interact: "character", label: "Nhân vật" }), 78);
   put(prop("campfire", -70, 30), 26);
-  put(prop("log", -190, 90, { variant: 0 }), 24);
-  put(prop("log", 30, 150, { variant: 1, flip: true }), 24);
-  put(prop("chest", -300, 210, { interact: "bag", label: "Túi đồ" }), 30);
-  put(prop("rack", 300, -200, { interact: "weapons", label: "Vũ khí" }), 34);
-  put(prop("anvil", 350, -20, { interact: "bag", label: "Lò rèn" }), 28);
-  put(prop("signpost", 150, -300), 10);
-  put(prop("lantern", -150, -330), 10);
-  put(prop("lantern", 150, -470), 10);
-  put(prop("lantern", -150, -470), 10);
-  put(prop("mushroom_giant", 500, 300, { scale: 1.1, tall: true }), 32);
-  put(prop("stump", -420, 40, { scale: 1 }), 28);
-  ringForest(map, rng, 3, 140);
-  for (let i = 0; i < 30; i++) {
-    const a = (i / 30) * Math.PI * 2 + rng.range(-0.06, 0.06);
-    if (Math.abs(a - Math.PI * 1.5) < 0.32) continue; // chừa lối tới cổng Rift
-    map.props.push(prop("bush", Math.cos(a) * map.ax * 0.97, Math.sin(a) * map.ay * 0.97, { scale: rng.range(0.9, 1.3), flip: rng.chance(0.5), variant: rng.int(0, 2) }));
+  put(prop("log", -190, 100, { variant: 0 }), 24);
+  put(prop("log", 40, 150, { variant: 1, flip: true }), 24);
+  put(prop("chest", -340, 290, { interact: "bag", label: "Túi đồ" }), 30);
+  put(prop("rack", 560, -720, { interact: "weapons", label: "Vũ khí" }), 34);
+  put(prop("signpost", 110, -420), 10);
+  for (const [lx, ly] of [[-110, -520], [110, -720], [-110, -720], [110, -200], [-150, 400], [130, 380]] as const) put(prop("lantern", lx, ly), 10);
+
+  // --- các trạm và người trông coi
+  for (const s of HAVEN_SPOTS) {
+    const art = STATION_ART[s.station];
+    put(
+      prop("station", s.x, s.y, {
+        station: s.station, variant: STATION_KINDS.indexOf(s.station), tall: true, flip: !!s.flip,
+        interact: s.interact, label: s.label, reach: Math.max(130, art.r + 74),
+      }),
+      art.r,
+    );
+    if (s.station !== "journal" && s.station !== "runes") {
+      const [dx, dy] = s.npc ?? [art.r + 36, 30];
+      put(prop("npc", s.x + dx, s.y + dy, { npc: s.station, variant: 1571 }), 15);
+    }
   }
-  scatter(map, rng, "grass", 60, { scale: [0.8, 1.3] });
-  scatter(map, rng, "flower", 40, { scale: [0.8, 1.2] });
-  scatter(map, rng, "mushroom_small", 12, { minR: 200 });
-  scatter(map, rng, "fern", 8, { minR: 380 });
+  // cổng xuất phát của đường đua, ngay cạnh Chuồng Thú
+  put(prop("racegate", -430, 1040, { tall: true, interact: "mini:petrace", label: "Đua Thú Cưng", reach: 150 }), 0);
+  map.obstacles.push({ x: -522, y: 1040, r: 14 }, { x: -338, y: 1040, r: 14 });
+
+  // --- điểm xuyết từng khu
+  put(prop("mushroom_giant", 1400, 640, { scale: 1.1, tall: true }), 32);
+  put(prop("mushroom_giant", -1370, 420, { scale: 1.2, tall: true, flip: true }), 34);
+  put(prop("mushroom_giant", 300, -820, { scale: 1, tall: true }), 30);
+  put(prop("stump", -780, 520, { scale: 1 }), 28);
+  put(prop("stump", -1220, 560, { scale: 0.9, variant: 1 }), 26);
+  put(prop("log", -900, 640, { variant: 1 }), 24);
+  put(prop("rock", -1450, -420, { scale: 1.1 }), 36);
+  put(prop("rock", 1380, -560, { scale: 0.9, variant: 2 }), 30);
+  put(prop("rock", -260, -820, { scale: 0.9, variant: 1 }), 30);
+  put(prop("crystal", 1270, 110, { variant: 1 }), 16);
+  put(prop("crystal", 1010, 1180, { variant: 2 }), 16);
+  put(prop("crystal", -1500, 60, { variant: 3 }), 16);
+  put(prop("crystal", 520, 300, { variant: 0 }), 16);
+  for (const [lx, ly] of [
+    [-460, -40], [470, -30], [-760, 130], [760, 130], [-1090, 150], [1110, 130], [-800, -420], [930, -330],
+    [150, 520], [520, 860], [900, 760], [-190, 660], [-620, 780], [-260, 1090],
+  ] as const) {
+    put(prop("lantern", lx, ly), 10);
+  }
+
+  ringForest(map, rng, 3, 140);
+  for (let i = 0; i < 76; i++) {
+    const a = (i / 76) * Math.PI * 2 + rng.range(-0.03, 0.03);
+    if (Math.abs(a - Math.PI * 1.5) < 0.15) continue; // chừa lối tới cổng Rift
+    const cx = Math.cos(a);
+    const cy = Math.sin(a);
+    const k = Math.pow(Math.pow(Math.abs(cx), map.pow) + Math.pow(Math.abs(cy), map.pow), -1 / map.pow);
+    map.props.push(prop("bush", cx * k * map.ax * 0.975, cy * k * map.ay * 0.975, { scale: rng.range(0.9, 1.3), flip: rng.chance(0.5), variant: rng.int(0, 2) }));
+  }
+  scatter(map, rng, "grass", 300, { scale: [0.8, 1.3], avoid: 30 });
+  scatter(map, rng, "flower", 220, { scale: [0.8, 1.2], avoid: 30 });
+  scatter(map, rng, "mushroom_small", 44, { minR: 260, avoid: 30 });
+  scatter(map, rng, "fern", 34, { minR: 520, avoid: 30 });
   return map;
 }
 
-export const DUMMY_POS = { x: 250, y: 150 };
+export const DUMMY_POS = { x: 245, y: 165 };

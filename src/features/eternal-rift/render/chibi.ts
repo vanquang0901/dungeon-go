@@ -159,6 +159,16 @@ export interface ChibiOpts {
   /** Màu phủ toàn thân (đóng băng, bóng mờ lướt...). */
   tint?: string;
   tintAmount?: number;
+  /**
+   * Vật cầm tay phải thay cho vũ khí (cần câu, cuốc, rìu, búa...). Vẽ dọc trục +x,
+   * gốc toạ độ là điểm nắm, giống drawWeaponSprite. Dùng trong mini game ở Hub.
+   */
+  held?: (ctx: Ctx, C: (hex: string) => string) => void;
+  /**
+   * Nếu có, drawChibi ghi lại vị trí hai bàn tay trên màn hình (bỏ qua tilt) và góc
+   * của vật cầm, để cảnh bên ngoài nối dây câu, mũi tên... vào đúng tay.
+   */
+  probe?: { rx: number; ry: number; lx: number; ly: number; ang: number; k: number };
 }
 
 /* ------------------------------- hằng số rig ------------------------------ */
@@ -526,7 +536,25 @@ export function drawChibi(ctx: Ctx, o: ChibiOpts) {
   add(dArmL, () => drawArm(shL, hL, -1));
 
   /* ------------------------------ vũ khí ------------------------------ */
-  if (weapon) {
+  if (o.held) {
+    const held = o.held;
+    const wd = pose.weaponDir;
+    const vx = -wd[0] * sa + wd[1] * ca;
+    const vy = (wd[0] * ca + wd[1] * sa) * ISO_Y - wd[2];
+    const vd = wd[0] * ca + wd[1] * sa;
+    const ang = Math.atan2(vy, vx);
+    const k = clamp(Math.hypot(vx, vy), 0.55, 1);
+    add(dArmR + 0.5 + vd * 9, () => {
+      ctx.save();
+      ctx.translate(hR[0], hR[1]);
+      ctx.rotate(ang);
+      ctx.scale(k, 1);
+      held(ctx, C);
+      ctx.restore();
+      ellipsePath(ctx, hR[0], hR[1], 4.3, 4.3);
+      ink(ctx, handCol, LW, OL);
+    });
+  } else if (weapon) {
     if (weapon.kind === "bow") {
       // Cung cầm tay trái; xoay mặt cung ra phía màn hình để silhouette luôn rõ.
       const ang = Math.atan2(sa * 0.6, ca + 0.55 * sa);
@@ -560,7 +588,7 @@ export function drawChibi(ctx: Ctx, o: ChibiOpts) {
   }
 
   /* ------------------------------- khiên ------------------------------ */
-  if (offhand && (!weapon || weapon.kind === "sword" || weapon.kind === "staff")) {
+  if (offhand && !o.held && (!weapon || weapon.kind === "sword" || weapon.kind === "staff")) {
     const n: Vec3 = [-0.75, 0.66, 0];
     const nd = n[0] * ca + n[1] * sa;
     const sc = P(pose.handL[0] - 2.2, pose.handL[1] + 2.6, pose.handL[2] + B + 1);
@@ -588,8 +616,22 @@ export function drawChibi(ctx: Ctx, o: ChibiOpts) {
   items.sort((p, q) => p.d - q.d);
   for (const it of items) it.fn();
 
+  if (o.probe) {
+    const sx = scale * pose.squashX;
+    const sy = scale * pose.squashY;
+    const wd = pose.weaponDir;
+    const vx = -wd[0] * sa + wd[1] * ca;
+    const vy = (wd[0] * ca + wd[1] * sa) * ISO_Y - wd[2];
+    o.probe.rx = o.x + hR[0] * sx;
+    o.probe.ry = o.y - pose.lift * scale + hR[1] * sy;
+    o.probe.lx = o.x + hL[0] * sx;
+    o.probe.ly = o.y - pose.lift * scale + hL[1] * sy;
+    o.probe.ang = Math.atan2(vy, vx);
+    o.probe.k = clamp(Math.hypot(vx, vy), 0.55, 1);
+  }
+
   // VFX của vũ khí bậc cao
-  if (weapon && weapon.tier === 2) {
+  if (weapon && weapon.tier === 2 && !o.held) {
     const g = weapon.kind === "bow" ? hL : hR;
     ctx.globalCompositeOperation = "lighter";
     drawGlow(ctx, g[0], g[1] - 6, 26 + Math.sin(time * 4) * 3, weapon.gem, 0.35);

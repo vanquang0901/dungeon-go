@@ -6,7 +6,8 @@
 
 import { ISO_Y, TAU } from "../core/math";
 import { Rng } from "../core/rng";
-import type { GameMap, Prop, PropKind } from "../game/map";
+import { type GameMap, type Prop, type PropKind, STATION_KINDS } from "../game/map";
+import { paintStation, paintStationFx, STATION_ART } from "./stations";
 import { alpha, blobPath, type Ctx, darken, drawGlow, ellipsePath, ink, lighten, makeCanvas, mix, OUTLINE, roundRectPath, sparkle, starPath } from "./draw";
 
 export interface Sprite {
@@ -909,7 +910,89 @@ const SIZE: Record<PropKind, [number, number, number, number]> = {
   anvil: [110, 100, 54, 88],
   rack: [130, 124, 65, 112],
   mirror: [10, 10, 5, 5],
+  station: [10, 10, 5, 5], // kích thước thật lấy từ STATION_ART
+  npc: [10, 10, 5, 5], // vẽ bằng drawChibi trong renderer
+  racegate: [250, 190, 125, 172],
 };
+
+/** Cổng xuất phát đường đua thú cưng: hai cột kẹo, băng rôn ca-rô và vạch xuất phát. */
+function drawRaceGate(g: Ctx) {
+  // vạch xuất phát trên mặt đất
+  g.save();
+  g.scale(1, ISO_Y);
+  for (let i = 0; i < 12; i++) {
+    for (let r = 0; r < 2; r++) {
+      g.fillStyle = (i + r) % 2 ? "#fff8e8" : "#3a2a33";
+      g.fillRect(-84 + i * 14, -14 + r * 14, 14, 14);
+    }
+  }
+  g.strokeStyle = OUTLINE;
+  g.lineWidth = 3;
+  g.strokeRect(-84, -14, 168, 28);
+  g.restore();
+  // hai cột sọc kẹo
+  for (const s of [-1, 1]) {
+    const x = s * 92;
+    g.save();
+    g.beginPath();
+    roundRectPath(g, x - 9, -150, 18, 154, 8);
+    g.clip();
+    g.fillStyle = "#fff4e0";
+    g.fillRect(x - 12, -152, 24, 160);
+    g.fillStyle = "#ff7a6b";
+    for (let i = 0; i < 9; i++) {
+      g.beginPath();
+      g.moveTo(x - 12, -150 + i * 22);
+      g.lineTo(x + 12, -162 + i * 22);
+      g.lineTo(x + 12, -151 + i * 22);
+      g.lineTo(x - 12, -139 + i * 22);
+      g.closePath();
+      g.fill();
+    }
+    g.restore();
+    g.beginPath();
+    roundRectPath(g, x - 9, -150, 18, 154, 8);
+    g.strokeStyle = OUTLINE;
+    g.lineWidth = 3.5;
+    g.stroke();
+    g.beginPath();
+    g.arc(x, -156, 9, 0, TAU);
+    ink(g, "#f2c14e", 3);
+    g.beginPath();
+    g.ellipse(x, 2, 16, 7, 0, 0, TAU);
+    ink(g, "#b98a5e", 3);
+  }
+  // băng rôn
+  g.beginPath();
+  g.moveTo(-92, -140);
+  g.quadraticCurveTo(0, -112, 92, -140);
+  g.lineTo(92, -104);
+  g.quadraticCurveTo(0, -76, -92, -104);
+  g.closePath();
+  ink(g, "#ffd76a", 3.5);
+  g.save();
+  g.beginPath();
+  g.moveTo(-92, -140);
+  g.quadraticCurveTo(0, -112, 92, -140);
+  g.lineTo(92, -104);
+  g.quadraticCurveTo(0, -76, -92, -104);
+  g.closePath();
+  g.clip();
+  for (let i = 0; i < 14; i++) {
+    const x = -91 + i * 13;
+    const sag = 28 * (1 - Math.pow(x / 92 + 0.07, 2));
+    g.fillStyle = i % 2 ? "#3a2a33" : "#fff8e8";
+    g.fillRect(x, -140 + sag * 0.5, 13, 9);
+    g.fillStyle = i % 2 ? "#fff8e8" : "#3a2a33";
+    g.fillRect(x, -113 + sag * 0.5, 13, 9);
+  }
+  g.restore();
+  g.font = "800 17px sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillStyle = OUTLINE;
+  g.fillText("ĐUA!", 0, -108);
+}
 
 const cache = new Map<string, Sprite>();
 const SHADE_TINT = "#2c4a66";
@@ -922,6 +1005,14 @@ export function getPropSprite(kind: PropKind, variant: number, shade: number): S
   const k = (sb / 3) * 0.62;
   const C: Col = k > 0 ? (hex) => mix(hex, SHADE_TINT, k) : (hex) => hex;
   const rng = new Rng(kind.length * 131 + variant * 17 + 5);
+  if (kind === "station") {
+    const st = STATION_KINDS[variant] ?? STATION_KINDS[0];
+    const art = STATION_ART[st];
+    // chừa lề để nét viền và chi tiết nhô ra không bị cắt
+    sp = bake(art.w + 24, art.h + 24, art.ax + 12, art.ay + 12, (g) => paintStation(g, st));
+    cache.set(key, sp);
+    return sp;
+  }
   const [w, h, ox, oy] = SIZE[kind];
   sp = bake(w, h, ox, oy, (g) => {
     switch (kind) {
@@ -965,6 +1056,8 @@ export function getPropSprite(kind: PropKind, variant: number, shade: number): S
         return drawAnvil(g);
       case "rack":
         return drawRack(g);
+      case "racegate":
+        return drawRaceGate(g);
       default:
         return undefined;
     }
@@ -979,7 +1072,13 @@ const SHADOW: Partial<Record<PropKind, number>> = {
   campfire: 40, signpost: 16, log: 56, chest: 42, anvil: 36, rack: 58, mushroom_small: 14,
 };
 
-export const propShadow = (kind: PropKind) => SHADOW[kind] ?? 0;
+export const propShadow = (p: Prop) =>
+  p.kind === "station" && p.station ? STATION_ART[p.station].r * 1.25 : SHADOW[p.kind] ?? 0;
+
+/** Bán kính vòng sáng dưới chân vật đang chọn ở sảnh. */
+export const propRing = (p: Prop) =>
+  p.kind === "station" && p.station ? STATION_ART[p.station].r + 34
+    : p.kind === "portal" ? 118 : p.kind === "tent" ? 130 : p.kind === "racegate" ? 96 : 62;
 
 const SWAY: Partial<Record<PropKind, number>> = { grass: 0.16, flower: 0.12, fern: 0.07, bush: 0.02, tree: 0.012, pine: 0.01 };
 
@@ -1002,6 +1101,46 @@ export function drawProp(ctx: Ctx, p: Prop, sx: number, sy: number, time: number
 /** Phần động của prop (lửa trại, cổng Rift, pha lê, đèn lồng). */
 export function drawPropFx(ctx: Ctx, p: Prop, sx: number, sy: number, time: number) {
   switch (p.kind) {
+    case "station": {
+      if (!p.station) break;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(p.flip ? -p.scale : p.scale, p.scale);
+      if (p.alpha < 1) ctx.globalAlpha *= p.alpha;
+      paintStationFx(ctx, p.station, time + p.x * 0.01);
+      ctx.restore();
+      break;
+    }
+    case "racegate": {
+      // cờ ca-rô phất trên hai cột
+      ctx.save();
+      ctx.translate(sx, sy);
+      if (p.alpha < 1) ctx.globalAlpha *= p.alpha;
+      for (const s of [-1, 1]) {
+        const bx = s * 92;
+        const by = -158;
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2.5;
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 4; c++) {
+            const wv = Math.sin(time * 5 + c * 0.9 + s) * (1.5 + c);
+            ctx.fillStyle = (r + c) % 2 ? "#fff8e8" : "#3a2a33";
+            ctx.fillRect(bx + s * c * 8 - (s < 0 ? 8 : 0), by + r * 7 + wv, 8, 7);
+          }
+        }
+        const w0 = Math.sin(time * 5 + s) * 1.5;
+        const w3 = Math.sin(time * 5 + 2.7 + s) * 4.5;
+        ctx.beginPath();
+        ctx.moveTo(bx, by + w0);
+        ctx.lineTo(bx + s * 32, by + w3);
+        ctx.lineTo(bx + s * 32, by + 21 + w3);
+        ctx.lineTo(bx, by + 21 + w0);
+        ctx.closePath();
+        ctx.stroke();
+      }
+      ctx.restore();
+      break;
+    }
     case "campfire": {
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
@@ -1130,10 +1269,10 @@ function arenaPath(g: Ctx, map: GameMap, grow = 1) {
 
 export function bakeGround(map: GameMap): Ground {
   const rng = new Rng(map.seed + 9);
-  const ext = map.kind === "hub" ? 2 : 1.62;
+  const ext = map.kind === "hub" ? 1.7 : 1.62;
   const hx = map.ax * ext;
   const hy = map.ay * ext * ISO_Y;
-  const scale = map.kind === "hub" ? 1.25 : 1;
+  const scale = 1;
   const [c, g] = makeCanvas(hx * 2 * scale, hy * 2 * scale);
   g.scale(scale, scale);
   g.translate(hx, hy);
@@ -1202,7 +1341,7 @@ export function bakeGround(map: GameMap): Ground {
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
-        const wob = Math.sin(t * 7 + x0) * 26;
+        const wob = Math.sin(t * 7 + x0) * 26 * (hub ? Math.sin(t * Math.PI) : 1);
         const x = x0 + (x1 - x0) * t + wob;
         const y = y0 + (y1 - y0) * t;
         const r = w * (0.82 + Math.sin(i * 1.9) * 0.18);
@@ -1212,17 +1351,14 @@ export function bakeGround(map: GameMap): Ground {
     }
   };
   if (hub) {
-    pathTo(0, 190, 0, -330, 56);
-    pathTo(-60, 40, -280, 180, 40);
-    pathTo(60, -60, 300, -150, 40);
-    dirt(-70, 40, 150, 130, "rgba(190,170,120,0.55)");
-    dirt(-70, 40, 132, 112, "#e6cf9f");
-    dirt(0, -388, 150, 110, "rgba(190,170,120,0.5)");
+    for (const q of map.paths ?? []) pathTo(q.x0, q.y0, q.x1, q.y1, q.w);
+    for (const q of map.plazas ?? []) dirt(q.x, q.y, q.rx + 16, q.ry + 16, "rgba(190,170,120,0.55)");
+    for (const q of map.plazas ?? []) dirt(q.x, q.y, q.rx, q.ry, "#e6cf9f");
   } else {
     pathTo(0, map.ay * 0.98, 0, map.altarR + 30, 62);
   }
   // sỏi và đốm đất
-  for (let i = 0; i < (hub ? 40 : 110); i++) {
+  for (let i = 0; i < (hub ? 130 : 110); i++) {
     const a = rng.range(0, TAU);
     const r = Math.sqrt(rng.next()) * map.ax * 0.95;
     const x = Math.cos(a) * r;
@@ -1234,7 +1370,7 @@ export function bakeGround(map: GameMap): Ground {
   }
   // nét cỏ nhỏ
   g.lineWidth = 2;
-  for (let i = 0; i < (hub ? 260 : 800); i++) {
+  for (let i = 0; i < (hub ? 900 : 800); i++) {
     const a = rng.range(0, TAU);
     const r = Math.sqrt(rng.next()) * map.ax;
     const x = Math.cos(a) * r;

@@ -5,7 +5,7 @@
  * chơi để tuân thủ chính sách autoplay của trình duyệt.
  */
 
-import type { SfxName } from "../game/world";
+import type { SfxName } from "../game/sfx";
 
 export type MusicMood = "hub" | "battle" | "boss" | "final" | "calm";
 
@@ -237,6 +237,16 @@ export class AudioSys {
 
   /* ---------------------------------- sfx -------------------------------- */
 
+  /** Một nốt nhạc ngắn (nửa cung so với La4) cho phản hồi combo / nhịp trong mini game. */
+  blip(semitone: number, dur = 0.16, vol = 0.12) {
+    const ctx = this.ctx;
+    const bus = this.sfxBus;
+    if (!ctx || !bus || this.muted) return;
+    const f = 440 * Math.pow(2, semitone / 12);
+    this.tone(bus, ctx.currentTime, f, f, dur, vol, "triangle", 0.005);
+    this.tone(bus, ctx.currentTime, f * 2, f * 2, dur * 0.6, vol * 0.22, "sine", 0.005);
+  }
+
   play(name: SfxName, vol = 1) {
     const ctx = this.ctx;
     const bus = this.sfxBus;
@@ -281,6 +291,15 @@ export class AudioSys {
       case "death": [0, -2, -5, -9, -12].forEach((s, i) => T(midiHz(64 + s), midiHz(64 + s), 0.34, 0.2, "triangle", i * 0.17)); break;
       case "victory": [0, 4, 7, 12, 7, 12, 16, 19].forEach((s, i) => T(midiHz(72 + s), midiHz(72 + s), 0.3, 0.17, "triangle", i * 0.115)); break;
       case "ui": T(760, 940, 0.06, 0.1, "triangle"); break;
+      case "splash": Nz(0.3, 0.2, 1100, 320, "lowpass", 0.7); T(320, 130, 0.12, 0.09); break;
+      case "chop": Nz(0.07, 0.3, 1500, 600, "bandpass", 1.2); T(190, 90, 0.09, 0.2, "triangle"); break;
+      case "clink": T(1900, 1720, 0.1, 0.15, "triangle"); T(2850, 2640, 0.13, 0.07, "sine", 0.01); Nz(0.03, 0.1, 4200, 3200, "highpass"); break;
+      case "pop": T(520, 900, 0.07, 0.2); break;
+      case "fanfare": T(523, 523, 0.12, 0.15, "triangle"); T(659, 659, 0.12, 0.15, "triangle", 0.11); T(784, 784, 0.12, 0.15, "triangle", 0.22); T(1047, 1047, 0.34, 0.17, "triangle", 0.33); break;
+      case "fail": T(330, 220, 0.18, 0.13, "triangle"); T(220, 147, 0.28, 0.12, "triangle", 0.16); break;
+      case "tick": T(1250, 1250, 0.03, 0.09, "square"); break;
+      case "reel": T(680, 760, 0.035, 0.07, "square"); break;
+      case "whoosh": Nz(0.16, 0.16, 500, 2400, "bandpass", 0.9); break;
       case "upgrade": [0, 7, 12, 16, 19].forEach((s, i) => T(midiHz(69 + s), midiHz(69 + s), 0.3, 0.15, "triangle", i * 0.055)); Nz(0.4, 0.1, 5200, 9000, "highpass"); break;
       case "thud": T(110, 40, 0.24, 0.42, "sine"); Nz(0.14, 0.26, 700, 130, "lowpass"); break;
       case "spawn": T(240, 720, 0.24, 0.1, "sine"); Nz(0.2, 0.08, 1200, 4200); break;

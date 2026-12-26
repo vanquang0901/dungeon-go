@@ -15,6 +15,15 @@ import { TOTAL_WAVES } from "../data/waves";
 import type { Appearance, WeaponKind } from "../render/chibi";
 import { Hud, type Toast } from "../render/hud";
 import { Renderer } from "../render/renderer";
+import { RODS } from "../meta/collections";
+import { BREW_RECIPES, FORGE_RECIPES } from "../meta/crafting";
+import { Haven, type MiniResult } from "../meta/haven";
+import { hasMats } from "../meta/materials";
+import { MINI_DEFS } from "../meta/minigames";
+import { MiniHost } from "../mini/host";
+import { setKitFont } from "../mini/kit";
+import { MINI_FACTORY } from "../mini/registry";
+import type { MiniEnv, MiniId, MiniInput, MiniOptions } from "../mini/types";
 import { Autopilot } from "./autopilot";
 import {
   baseOf, canEnhance, enhanceCost, equippedItems, findFusionFodder, fusionCost, itemName, itemPower,
@@ -26,7 +35,21 @@ import { World, type WorldEvent } from "./world";
 
 export type Screen =
   | "title" | "none" | "inventory" | "loadout" | "character" | "upgrade"
-  | "pause" | "help" | "boon" | "result" | "tab";
+  | "pause" | "help" | "boon" | "result" | "tab"
+  // Rift Haven
+  | "mini" | "board" | "ranch" | "expedition" | "journal";
+
+export type JournalTab = "mats" | "fish" | "relics" | "runes" | "records";
+
+/** Trạng thái của lượt mini game đang mở (cho lớp React). */
+export interface MiniUi {
+  id: MiniId;
+  tier: number;
+  /** intro: bảng giới thiệu; play: đang chơi; pause: tạm dừng; result: tổng kết. */
+  phase: "intro" | "play" | "pause" | "result";
+  options: MiniOptions;
+  result: MiniResult | null;
+}
 
 export interface BoonDef {
   id: "gold" | "shards" | "relic" | "wisdom" | "mastery";
@@ -72,11 +95,15 @@ export interface RunResult {
   record: boolean;
   /** Người chơi tự rời Rift từ bảng tạm dừng, không phải gục ngã. */
   abandoned: boolean;
+  /** Nhiệm vụ Bảng Phiêu Lưu vừa hoàn thành nhờ run này. */
+  quests: string[];
 }
 
 export interface UiState {
   screen: Screen;
-  scene: "hub" | "run";
+  scene: "hub" | "run" | "mini";
+  mini: MiniUi | null;
+  journalTab: JournalTab;
   /** loadout mở từ cổng Rift (có nút vào trận) hay từ giá vũ khí. */
   loadoutMode: "portal" | "weapons";
   choices: UpgradeDef[] | null;
@@ -91,7 +118,7 @@ export interface UiState {
   notice: { id: number; text: string } | null;
 }
 
-const CLOSABLE: Screen[] = ["inventory", "loadout", "character", "pause", "help", "tab"];
+const CLOSABLE: Screen[] = ["inventory", "loadout", "character", "pause", "help", "tab", "board", "ranch", "expedition", "journal"];
 
 export class Game {
   canvas: HTMLCanvasElement;
@@ -108,6 +135,9 @@ export class Game {
   world: World;
   ui: UiState;
   toasts: Toast[] = [];
+  haven: Haven;
+  mini = new MiniHost();
+  private havenT = 0;
   fps = 60;
   private listeners = new Set<() => void>();
   private raf = 0;
@@ -123,10 +153,22 @@ export class Game {
     this.ctx = canvas.getContext("2d", { alpha: false }) as CanvasRenderingContext2D;
     this.renderer.font = fontFamily;
     this.hud.font = fontFamily;
+    setKitFont(fontFamily);
     this.save = loadSave();
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const self = this;
+    this.haven = new Haven({
+      get save() {
+        return self.save;
+      },
+      toast: (t, d) => this.toast(t, d),
+      sfx: (n, v) => this.audio.play(n, v),
+      saved: () => this.afterSaveChange(),
+    });
+    if (this.haven.tick()) writeSave(this.save);
     this.ui = {
       screen: "title", scene: "hub", loadoutMode: "portal", choices: null, bossReward: false,
-      rerolls: 0, boons: null, result: null, muted: false, rev: 0, notice: null,
+      rerolls: 0, boons: null, result: null, muted: false, rev: 0, notice: null, mini: null, journalTab: "mats",
     };
     this.world = this.makeHub();
     this.syncLook();
@@ -223,6 +265,21 @@ export class Game {
   /** Một bước mô phỏng: đọc input, cập nhật thế giới, xử lý bot. */
   private tick(realDt: number) {
     this.time += realDt;
+    if (this.ui.scene === "mini") {
+      this.tickMini(realDt);
+      return;
+    }
+    if (this.ui.scene === "hub") {
+      // nhiệm vụ ngày mới và đồng hồ thám hiểm được kiểm tra vài giây một lần
+      this.havenT -= realDt;
+      if (this.havenT <= 0) {
+        this.havenT = 5;
+        if (this.haven.tick()) {
+          writeSave(this.save);
+          this.bump();
+        }
+      }
+    }
     const world = this.world;
     const polled = this.input.poll();
     const active = this.ui.screen === "none";
@@ -253,6 +310,10 @@ export class Game {
 
   private draw(realDt: number) {
     const scr = this.ui.screen;
+    if (this.ui.scene === "mini") {
+      this.mini.render(this.ctx, this.w, this.h, this.dpr, this.time);
+      return;
+    }
     this.renderer.showLabels = scr !== "title";
     this.renderer.render(this.ctx, this.world, this.w, this.h, this.dpr, this.time);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -289,7 +350,7 @@ export class Game {
     this.toasts.push({ text, t: 0, dur });
     if (this.toasts.length > 4) this.toasts.shift();
     const scr = this.ui.screen;
-    if (scr === "inventory" || scr === "loadout" || scr === "character") {
+    if (this.ui.scene === "mini" || scr === "inventory" || scr === "loadout" || scr === "character" || scr === "board" || scr === "ranch" || scr === "expedition" || scr === "journal") {
       this.setUi({ notice: { id: (this.ui.notice?.id ?? 0) + 1, text } });
     }
   }
@@ -326,7 +387,8 @@ export class Game {
     this.world = this.makeHub();
     this.toasts.length = 0;
     this.input.release();
-    this.setUi({ scene: "hub", screen: "none", choices: null, boons: null, result: null });
+    this.mini.clear();
+    this.setUi({ scene: "hub", screen: "none", choices: null, boons: null, result: null, mini: null });
     this.audio.setMood("hub");
   }
 
@@ -339,9 +401,17 @@ export class Game {
     this.world = w;
     this.toasts.length = 0;
     this.input.release();
-    this.setUi({ scene: "run", screen: "none", choices: null, boons: null, result: null, rerolls: run.rerolls });
+    this.setUi({ scene: "run", screen: "none", choices: null, boons: null, result: null, rerolls: run.rerolls, mini: null });
     this.sfx("ui");
+    // thuốc pha ở Vạc Giả Kim được uống ngay khi bước qua cổng
+    const used = this.haven.applyPotions(run);
+    if (used.length) {
+      writeSave(this.save);
+      w.refreshStats(0);
+      w.player.hp = w.player.stats.maxHp;
+    }
     w.startWave(1);
+    if (used.length) this.toast(`Đã uống: ${used.join(", ")}`, 3.5);
   }
 
   private sfx(name: Parameters<AudioSys["play"]>[0], vol?: number) {
@@ -381,7 +451,10 @@ export class Game {
         if (ev.kind === "portal") this.setUi({ screen: "loadout", loadoutMode: "portal" });
         else if (ev.kind === "weapons") this.setUi({ screen: "loadout", loadoutMode: "weapons" });
         else if (ev.kind === "bag") this.setUi({ screen: "inventory" });
-        else this.setUi({ screen: "character" });
+        else if (ev.kind === "character") this.setUi({ screen: "character" });
+        else if (ev.kind === "runes") this.setUi({ screen: "journal", journalTab: "runes" });
+        else if (ev.kind === "board" || ev.kind === "ranch" || ev.kind === "expedition" || ev.kind === "journal") this.setUi({ screen: ev.kind });
+        else if (ev.kind.startsWith("mini:")) this.openMini(ev.kind.slice(5) as MiniId);
         break;
     }
   };
@@ -397,6 +470,20 @@ export class Game {
     }
     if (s === "title") {
       if (k === "enter") this.closeTitle();
+      return;
+    }
+    if (this.ui.scene === "mini") {
+      const m = this.ui.mini;
+      if (!m) return;
+      if (k === "pause") {
+        if (m.phase === "play") this.pauseMini();
+        else if (m.phase === "pause") this.resumeMini();
+        else if (m.phase === "intro") this.leaveMini();
+      } else if (k === "enter") {
+        if (m.phase === "intro") this.startMini();
+        else if (m.phase === "result") this.leaveMini();
+        else if (m.phase === "pause") this.resumeMini();
+      }
       return;
     }
     if (s === "upgrade" || s === "boon") {
@@ -420,6 +507,12 @@ export class Game {
     } else if (k === "character") {
       if (s === "character") this.close();
       else if (s === "none") this.open("character");
+    } else if (k === "board") {
+      if (s === "board") this.close();
+      else if (s === "none" && this.ui.scene === "hub") this.open("board");
+    } else if (k === "journal") {
+      if (s === "journal") this.close();
+      else if (s === "none" && this.ui.scene === "hub") this.openJournal("mats");
     } else if (k === "tab") {
       if (s === "tab") this.close();
       else if (s === "none" && this.ui.scene === "run") this.open("tab");
@@ -553,6 +646,7 @@ export class Game {
         unlocked = save.difficultyUnlocked;
       }
     }
+    const quests = this.haven.onRunEnd({ waves: run.wavesCleared, kills: run.kills, bossKills: run.bossKills, victory });
     writeSave(save);
     const result: RunResult = {
       victory, wave: run.wavesCleared, time: run.time, difficulty: run.difficulty, weapon: run.weapon,
@@ -560,11 +654,230 @@ export class Game {
       damageDealt: Math.round(run.damageDealt), damageTaken: Math.round(run.damageTaken), bestHit: Math.round(run.bestHit),
       gold, shards, xp, masteryXp: mastery, loot, salvaged, levelBefore, levelAfter: save.level,
       masteryBefore, masteryAfter: masteryLevel(save.mastery[run.weapon]).level,
-      unlocked, picks: [...run.picks], boon, record, abandoned,
+      unlocked, picks: [...run.picks], boon, record, abandoned, quests,
     };
     this.input.release();
     this.audio.setMood(victory ? "calm" : "hub");
     this.setUi({ screen: "result", result, boons: null, choices: null, rev: this.ui.rev + 1 });
+  }
+
+  /* ------------------------------- mini game ------------------------------ */
+
+  private miniEnv(tier: number, options: MiniOptions, seed: number): MiniEnv {
+    const worn = equippedItems(this.save.inventory, this.save.equipped);
+    return {
+      rng: new Rng(seed >>> 0 || 1), tier, options, look: this.save.character, outfit: outfitOf(worn),
+      font: this.renderer.font, level: this.save.level,
+      sfx: (n, v) => this.audio.play(n, v),
+      note: (st, d, v) => this.audio.blip(st, d, v),
+    };
+  }
+
+  /** Lựa chọn mặc định khi mở bảng giới thiệu: thứ tốt nhất người chơi đang có. */
+  private miniDefaults(id: MiniId): MiniOptions {
+    const h = this.save.haven;
+    if (id === "fishing") return { bait: "worm", rod: [...RODS].reverse().find((r) => r.unlocked(h))?.id ?? "bamboo" };
+    if (id === "forge") {
+      const lv = this.haven.forgeLevel().level;
+      const ok = FORGE_RECIPES.find((r) => r.kind === "gear" && r.level <= lv && this.save.gold >= r.gold && hasMats(h.mats, r.mats));
+      return { recipe: (ok ?? FORGE_RECIPES.find((r) => r.kind === "gear") ?? FORGE_RECIPES[0]).id };
+    }
+    if (id === "alchemy") return { recipe: (BREW_RECIPES.find((r) => h.recipes.includes(r.id)) ?? BREW_RECIPES[0]).id };
+    if (id === "petrace") return { pet: h.pets.active ?? Object.keys(h.pets.owned)[0] ?? "honey" };
+    return {};
+  }
+
+  /** Bổ sung dữ liệu chỉ-đọc mà mini game cần (cấp thú cưng...). */
+  private miniResolve(id: MiniId, options: MiniOptions): MiniOptions {
+    const o: MiniOptions = { ...options };
+    if (id === "petrace") {
+      const st = this.save.haven.pets.owned[String(o.pet)];
+      o.petLv = st?.lv ?? 1;
+      o.petBond = st?.bond ?? 0;
+      o.petEvolved = !!st?.evolved;
+    }
+    if (id === "dig") o.relicsOwned = this.save.haven.relics.length;
+    if (id === "fishing") o.seen = Object.keys(this.save.haven.fish);
+    return o;
+  }
+
+  private loadPreview(id: MiniId, tier: number, options: MiniOptions) {
+    this.mini.load(MINI_FACTORY[id](this.miniEnv(tier, this.miniResolve(id, options), 12345 + tier)), false);
+  }
+
+  /** Mở bảng giới thiệu của một mini game (từ trạm ở sảnh). */
+  openMini(id: MiniId, tier?: number) {
+    if (this.ui.scene === "run") return;
+    const t = Math.max(0, Math.min(tier ?? this.haven.topTier(id), this.haven.topTier(id)));
+    const options = this.miniDefaults(id);
+    this.input.release();
+    this.sfx("ui");
+    this.loadPreview(id, t, options);
+    this.setUi({ scene: "mini", screen: "mini", mini: { id, tier: t, phase: "intro", options, result: null } });
+  }
+
+  setMiniTier(tier: number) {
+    const m = this.ui.mini;
+    if (!m || m.phase !== "intro" || !this.haven.tierUnlocked(m.id, tier)) return;
+    this.sfx("ui");
+    this.loadPreview(m.id, tier, m.options);
+    this.setUi({ mini: { ...m, tier } });
+  }
+
+  setMiniOptions(patch: MiniOptions) {
+    const m = this.ui.mini;
+    if (!m || m.phase !== "intro") return;
+    this.sfx("ui");
+    this.setUi({ mini: { ...m, options: { ...m.options, ...patch } } });
+  }
+
+  /** Xác nhận bắt đầu: đây là lúc duy nhất chi phí (mồi, nguyên liệu rèn...) bị trừ. */
+  startMini() {
+    const m = this.ui.mini;
+    if (!m || (m.phase !== "intro" && m.phase !== "result")) return false;
+    const chk = this.haven.begin(m.id, m.tier, m.options);
+    if (!chk.ok) {
+      this.sfx("block");
+      this.toast(chk.reason ?? "Chưa thể bắt đầu");
+      return false;
+    }
+    const def = MINI_DEFS[m.id];
+    const env = this.miniEnv(m.tier, this.miniResolve(m.id, m.options), (Math.random() * 0x7fffffff) | 0);
+    this.mini.load(MINI_FACTORY[m.id](env), def.countdown);
+    this.input.release();
+    this.sfx("upgrade");
+    this.audio.setMood(def.group === "skill" || def.group === "pet" ? "battle" : "calm");
+    this.setUi({ screen: "none", mini: { ...m, phase: "play", result: null } });
+    return true;
+  }
+
+  pauseMini() {
+    const m = this.ui.mini;
+    if (!m || m.phase !== "play") return;
+    this.input.release();
+    this.sfx("ui");
+    this.setUi({ screen: "mini", mini: { ...m, phase: "pause" } });
+  }
+
+  resumeMini() {
+    const m = this.ui.mini;
+    if (!m || m.phase !== "pause") return;
+    this.input.release();
+    this.sfx("ui");
+    this.setUi({ screen: "none", mini: { ...m, phase: "play" } });
+  }
+
+  /** Chơi lại từ đầu. Lượt bỏ dở không được thưởng và không tính vào số lượt trong ngày. */
+  restartMini() {
+    const m = this.ui.mini;
+    if (!m || m.phase !== "pause" || MINI_DEFS[m.id].keepOnQuit) return;
+    this.setUi({ mini: { ...m, phase: "intro" } });
+    this.startMini();
+  }
+
+  /**
+   * Kết thúc sớm từ bảng tạm dừng. Trò thu thập / chế tác giữ lại những gì đã làm
+   * được (phần còn lại coi như trượt); các trò khác thì rời đi tay trắng.
+   */
+  endMiniEarly() {
+    const m = this.ui.mini;
+    if (!m || m.phase !== "pause") return;
+    const g = this.mini.game;
+    if (MINI_DEFS[m.id].keepOnQuit && g && this.mini.started) {
+      g.finishEarly?.();
+      this.finishMini(true);
+    } else {
+      this.leaveMini();
+    }
+  }
+
+  private finishMini(early: boolean) {
+    const m = this.ui.mini;
+    const g = this.mini.game;
+    if (!m || !g || m.phase === "result" || m.phase === "intro") return;
+    const result = this.haven.settle(m.id, m.tier, m.options, g.outcome(), early);
+    this.input.release();
+    this.sfx(result.rank >= 3 ? "victory" : result.rank >= 1 ? "fanfare" : "fail");
+    this.audio.setMood("calm");
+    this.setUi({ screen: "mini", mini: { ...m, phase: "result", result }, rev: this.ui.rev + 1 });
+  }
+
+  /** Từ bảng kết quả: chơi lại. Trò có lựa chọn / chi phí quay về bảng giới thiệu để xác nhận lại. */
+  replayMini() {
+    const m = this.ui.mini;
+    if (!m || m.phase !== "result") return;
+    const def = MINI_DEFS[m.id];
+    if (def.group === "craft" && m.id !== "rune") {
+      this.loadPreview(m.id, m.tier, m.options);
+      this.setUi({ mini: { ...m, phase: "intro", result: null } });
+      return;
+    }
+    if (!this.startMini()) this.setUi({ mini: { ...m, phase: "intro", result: null } });
+  }
+
+  /** Về lại sảnh. Lượt chế tác chưa có kết quả được hoàn nguyên liệu. */
+  leaveMini() {
+    const m = this.ui.mini;
+    if (!m) return;
+    if (m.phase !== "result") this.haven.refundPending();
+    this.mini.clear();
+    this.input.release();
+    this.sfx("ui");
+    this.audio.setMood("hub");
+    this.setUi({ scene: "hub", screen: "none", mini: null });
+  }
+
+  private tickMini(realDt: number) {
+    const m = this.ui.mini;
+    const live = !!m && m.phase === "play" && this.ui.screen === "none" && !this.debugFrozen;
+    const done = this.mini.step(realDt, this.input, live, (n, v) => this.audio.play(n, v));
+    if (done && live) this.finishMini(false);
+    for (let i = this.toasts.length - 1; i >= 0; i--) {
+      this.toasts[i].t += realDt;
+      if (this.toasts[i].t >= this.toasts[i].dur) this.toasts.splice(i, 1);
+    }
+  }
+
+  /** Kiểm thử: đứng hình mini game (vẫn vẽ) để chụp một khoảnh khắc. */
+  private debugFrozen = false;
+
+  /**
+   * Kiểm thử: chạy mini game đang mở với input tự cấp, không cần bàn phím.
+   * `drive` trả `false` thì dừng ngay và đứng hình tại đó cho tới lần gọi kế tiếp.
+   */
+  debugMini(seconds: number, drive: (g: unknown, inp: MiniInput, t: number) => void | boolean, dt = 1 / 60) {
+    const m = this.ui.mini;
+    this.debugFrozen = false;
+    if (!m || m.phase !== "play") return this.debug();
+    const inp: MiniInput = {
+      mx: 640, my: 360, down: false, downP: false, upP: false, rightP: false, moveX: 0, moveY: 0, leftP: false, rightKeyP: false,
+      upKeyP: false, downKeyP: false, action: false, actionP: false, actionR: false, altP: false, alt2P: false, num: 0, pressed: [],
+    };
+    const n = Math.round(seconds / dt);
+    for (let i = 0; i < n; i++) {
+      this.time += dt;
+      inp.downP = inp.upP = inp.rightP = inp.leftP = inp.rightKeyP = inp.upKeyP = inp.downKeyP = false;
+      inp.actionP = inp.actionR = inp.altP = inp.alt2P = false;
+      inp.num = 0;
+      inp.pressed = [];
+      if (drive(this.mini.game, inp, i * dt) === false) {
+        this.debugFrozen = true;
+        break;
+      }
+      if (this.mini.stepWith(dt, inp)) {
+        this.finishMini(false);
+        break;
+      }
+    }
+    this.draw(dt);
+    this.last = performance.now();
+    return this.debug();
+  }
+
+  openJournal(tab: JournalTab) {
+    this.input.release();
+    this.sfx("ui");
+    this.setUi({ screen: "journal", journalTab: tab });
   }
 
   /* ----------------------------- trang bị (Hub) --------------------------- */
@@ -757,7 +1070,8 @@ export class Game {
     writeSave(this.save);
     this.world = this.makeHub();
     this.syncLook();
-    this.setUi({ scene: "hub", screen: "title", result: null, choices: null, boons: null, rev: this.ui.rev + 1 });
+this.mini.clear();
+    this.setUi({ scene: "hub", screen: "title", result: null, choices: null, boons: null, mini: null, rev: this.ui.rev + 1 });
   }
 
   /* --------------------------- hook kiểm thử ----------------------------- */
@@ -829,6 +1143,10 @@ export class Game {
       projectiles: w.projectiles.length,
       particles: w.fx.particles.length,
       result: this.ui.result ? { victory: this.ui.result.victory, wave: this.ui.result.wave, time: Math.round(this.ui.result.time) } : null,
+      mini: this.ui.mini ? {
+        id: this.ui.mini.id, tier: this.ui.mini.tier, phase: this.ui.mini.phase, started: this.mini.started,
+        score: this.ui.mini.result?.score ?? null, rank: this.ui.mini.result?.rank ?? null,
+      } : null,
     };
   }
 }

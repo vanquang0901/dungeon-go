@@ -18,6 +18,8 @@ import { computeStats, powerScore } from "../game/stats";
 import type { WeaponKind } from "../render/chibi";
 import type { AnimName } from "../render/chibiAnim";
 import { Btn, ChibiPreview, Icon, ItemDetail, ItemTile, Key, Meter } from "./parts";
+import { PotionCarry } from "./HavenScreens";
+import { MatIcon } from "./MiniScreens";
 
 const KINDS: WeaponKind[] = ["sword", "greatsword", "bow", "staff"];
 const SLOT_LABEL: Record<AbilitySlot, string> = { rmb: "Chuột phải", q: "Q", e: "E", r: "R" };
@@ -159,6 +161,15 @@ export function InventoryScreen({ game, ui }: { game: Game; ui: UiState }) {
                     >
                       {cost ? <>Cường hoá · {cost.gold}<Icon name="coin" color="#f2c14e" size={18} /> {cost.shards}<Icon name="shard" color="#c9a0ff" size={18} /></> : "Đã cường hoá tối đa"}
                     </Btn>
+                    {cost ? (
+                      <Btn
+                        kind="green" small disabled={(save.haven.mats.enh_stone ?? 0) < game.haven.stoneCost(item)}
+                        onClick={() => game.haven.enhanceWithStone(item.uid)}
+                        title="Dùng Đá Cường Hoá (rèn ở Lò Rèn hoặc thưởng mini game) thay cho vàng và Mảnh Rift"
+                      >
+                        Cường hoá bằng đá · {game.haven.stoneCost(item)}<MatIcon id="enh_stone" size={18} /> <small>(có {save.haven.mats.enh_stone ?? 0})</small>
+                      </Btn>
+                    ) : null}
                     <Btn
                       kind="violet" small disabled={item.star >= MAX_STAR || !fodder || save.gold < fusionCost(item)}
                       onClick={() => game.fuse(item.uid)}
@@ -285,6 +296,7 @@ export function LoadoutScreen({ game, ui }: { game: Game; ui: UiState }) {
                 );
               })}
             </div>
+            <PotionCarry game={game} />
             <div className="rift-wavestrip" title="15 wave của Khu Rừng Phép Thuật">
               {WAVES.map((w) => (
                 <span key={w.n} className={w.boss ? "is-boss" : w.kind !== "normal" ? "is-special" : ""} title={`Wave ${w.n}: ${w.boss ? MONSTERS[w.boss].name : w.title} (${WAVE_KIND_LABEL[w.kind]})`}>

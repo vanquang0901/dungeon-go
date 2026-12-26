@@ -360,7 +360,8 @@ export class Player {
     /* ----------------------------- di chuyển ---------------------------- */
     if (!forced) {
       const slow = this.slowT > 0 ? 1 - this.slowAmt : 1;
-      const sp = st.moveSpeed * moveMult * slow;
+      // Rift Haven rộng: ở sảnh nhân vật chạy thong thả nhanh hơn một chút
+      const sp = st.moveSpeed * moveMult * slow * (world.map.kind === "hub" ? 1.32 : 1);
       const tvx = mx * sp;
       const tvy = my * sp;
       const lam = ml > 0 ? 22 : 16;

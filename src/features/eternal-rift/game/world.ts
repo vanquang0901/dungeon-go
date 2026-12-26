@@ -23,11 +23,9 @@ import type { DamageSource, Element, Enemy, HitOpts, Pickup, PickupKind, Project
 
 export type WorldPhase = "idle" | "intro" | "fight" | "cleared" | "upgrade" | "victory" | "dead";
 
-export type SfxName =
-  | "step" | "swing" | "swingHeavy" | "hit" | "hitHeavy" | "crit" | "shoot" | "cast" | "dash"
-  | "hurt" | "coin" | "heal" | "pickup" | "loot" | "explode" | "freeze" | "zap" | "kill"
-  | "waveStart" | "waveClear" | "bossRoar" | "bossDie" | "telegraph" | "ult" | "shield"
-  | "potion" | "death" | "victory" | "ui" | "upgrade" | "thud" | "spawn" | "poison" | "block";
+export type { SfxName } from "./sfx";
+import type { SfxName } from "./sfx";
+import { isPetId, type PetId } from "../meta/pets";
 
 export type WorldEvent =
   | { type: "sfx"; name: SfxName; vol?: number }
@@ -103,6 +101,8 @@ export class World {
   emit: (ev: WorldEvent) => void = () => {};
   /** Prop tương tác gần nhất trong Hub. */
   nearInteract: Prop | null = null;
+  /** Thú cưng đang dẫn theo, lon ton sau lưng nhân vật ở Rift Haven. */
+  pet = { id: null as PetId | null, evolved: false, x: 0, y: 0, flip: false, moving: false, cheer: 0 };
   private toastCd: Record<string, number> = {};
   private stormT = 0;
   private thornT = 0;
@@ -225,7 +225,7 @@ export class World {
     this.updateZones(dt, edt);
     this.updatePickups(dt);
     this.updateWave(dt);
-    this.updateHub(input);
+    this.updateHub(input, dt);
     this.updateCamera(realDt);
     this.fx.update(dt, realDt);
   }
@@ -1567,14 +1567,47 @@ export class World {
 
   /* ================================= hub ================================= */
 
-  private updateHub(input: InputState) {
+  /** Thú cưng bám theo sau nhân vật một quãng, đứng lại khi đã đủ gần. */
+  private updatePet(dt: number) {
+    const q = this.pet;
+    const active = this.save.haven.pets.active;
+    const id = isPetId(active) && this.save.haven.pets.owned[active] ? active : null;
+    const p = this.player;
+    if (id !== q.id) {
+      q.id = id;
+      q.x = p.x - 46;
+      q.y = p.y + 18;
+      q.cheer = 1.2;
+    }
+    if (!id) return;
+    q.evolved = !!this.save.haven.pets.owned[id]?.evolved;
+    q.cheer = Math.max(0, q.cheer - dt);
+    const dx = p.x - q.x;
+    const dy = p.y - q.y;
+    const d = Math.hypot(dx, dy);
+    q.moving = d > 74;
+    if (d > 520) {
+      q.x = p.x - 46;
+      q.y = p.y + 18;
+    } else if (q.moving) {
+      const sp = Math.min(d - 60, (150 + d * 1.6) * dt);
+      q.x += (dx / d) * sp;
+      q.y += (dy / d) * sp;
+      if (Math.abs(dx) > 6) q.flip = dx < 0;
+      resolveObstacles(this.map, q, 12);
+    }
+  }
+
+  private updateHub(input: InputState, dt: number) {
     if (this.map.kind !== "hub") return;
     const p = this.player;
+    this.updatePet(dt);
     let best: Prop | null = null;
-    let bd = 130;
+    let bd = 1;
     for (const pr of this.map.props) {
       if (!pr.interact) continue;
-      const d = dist(p.x, p.y, pr.x, pr.y);
+      // so theo tỉ lệ tầm với: trạm to có tầm xa hơn nhưng không lấn át vật nhỏ kề bên
+      const d = dist(p.x, p.y, pr.x, pr.y) / (pr.reach ?? 130);
       if (d < bd) {
         bd = d;
         best = pr;

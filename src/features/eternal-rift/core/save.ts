@@ -6,6 +6,8 @@
 import { Rng } from "./rng";
 import { type Item, type Slot, STARTER_ITEMS } from "../data/equipment";
 import { baseOf, createItem } from "../game/items";
+import { addMats } from "../meta/materials";
+import { type HavenSave, newHaven, normalizeHaven } from "../meta/progress";
 import type { Appearance, WeaponKind } from "../render/chibi";
 
 export const SAVE_KEY = "eternal-rift-save-v1";
@@ -42,6 +44,8 @@ export interface SaveData {
   };
   settings: Settings;
   seenHelp: boolean;
+  /** Rift Haven: mini game, nguyên liệu, chế tác, thú cưng, nhiệm vụ, thám hiểm. */
+  haven: HavenSave;
 }
 
 export const HAIR_COLORS = ["#8a5a3c", "#f2a36b", "#f4d27a", "#3d3a4f", "#e98fb0", "#8fc7e8", "#b9a2e8", "#e8e2d8"];
@@ -77,6 +81,7 @@ export function newSave(): SaveData {
     records: { runs: 0, wins: 0, bestWave: 0, kills: 0, bossKills: 0, fastestWin: 0 },
     settings: { music: 0.6, sfx: 0.8, shake: true, damageNumbers: true },
     seenHelp: false,
+    haven: newHaven(),
   };
 }
 
@@ -118,6 +123,13 @@ export function normalizeSave(raw: unknown): SaveData {
   s.shards = Math.max(0, Math.floor(Number(s.shards) || 0));
   s.difficultyUnlocked = Math.max(0, Math.min(3, Math.floor(Number(s.difficultyUnlocked) || 0)));
   s.difficulty = Math.max(0, Math.min(s.difficultyUnlocked, Math.floor(Number(s.difficulty) || 0)));
+  s.haven = normalizeHaven(raw.haven);
+  // Game bị tắt giữa một lượt chế tác: trả lại đúng những gì đã trừ.
+  if (s.haven.pending) {
+    addMats(s.haven.mats, s.haven.pending.mats);
+    s.gold += s.haven.pending.gold;
+    s.haven.pending = null;
+  }
   return s;
 }
 

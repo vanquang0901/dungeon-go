@@ -3,6 +3,8 @@
  * Logic game chỉ đọc InputState nên có thể thay bằng autopilot khi kiểm thử.
  */
 
+import type { MiniInput } from "../mini/types";
+
 export interface InputState {
   moveX: number;
   moveY: number;
@@ -34,7 +36,7 @@ export function emptyInput(): InputState {
   };
 }
 
-export type UiKey = "pause" | "tab" | "tabUp" | "inventory" | "character" | "mute" | "1" | "2" | "3" | "enter" | "f";
+export type UiKey = "pause" | "tab" | "tabUp" | "inventory" | "character" | "board" | "journal" | "mute" | "1" | "2" | "3" | "enter" | "f";
 
 export class Input {
   state: InputState = emptyInput();
@@ -43,6 +45,8 @@ export class Input {
   private mouseL = false;
   private mouseLPressed = false;
   private mouseRPressed = false;
+  private mouseLReleased = false;
+  private released = new Set<string>();
   private el: HTMLElement | null = null;
   private off: (() => void)[] = [];
   onUiKey: (key: UiKey) => void = () => {};
@@ -74,6 +78,8 @@ export class Input {
       if (code === "Escape" || code === "KeyP") this.onUiKey("pause");
       else if (code === "KeyI") this.onUiKey("inventory");
       else if (code === "KeyC") this.onUiKey("character");
+      else if (code === "KeyB") this.onUiKey("board");
+      else if (code === "KeyN") this.onUiKey("journal");
       else if (code === "KeyM") this.onUiKey("mute");
       else if (code === "Enter") this.onUiKey("enter");
       else if (code === "KeyF") this.onUiKey("f");
@@ -86,6 +92,7 @@ export class Input {
     });
     on(window, "keyup", (e) => {
       if (e.code === "Tab") this.onUiKey("tabUp");
+      if (this.keys.has(e.code)) this.released.add(e.code);
       this.keys.delete(e.code);
     });
     on(window, "blur", () => {
@@ -103,7 +110,10 @@ export class Input {
       }
     });
     on(window, "mouseup", (e) => {
-      if (e.button === 0) this.mouseL = false;
+      if (e.button === 0) {
+        if (this.mouseL) this.mouseLReleased = true;
+        this.mouseL = false;
+      }
     });
     on(el, "contextmenu", (e) => e.preventDefault());
   }
@@ -147,9 +157,47 @@ export class Input {
     s.interact = active && this.pressed.has("KeyF");
     s.aimOverride = false;
     this.pressed.clear();
+    this.released.clear();
     this.mouseLPressed = false;
     this.mouseRPressed = false;
+    this.mouseLReleased = false;
     return s;
+  }
+
+  /**
+   * Input cho mini game: cùng nguồn sự kiện với `poll()` nhưng quy về toạ độ sân
+   * khấu và giữ đủ cờ "vừa bấm / vừa nhả" mà các trò canh nhịp cần.
+   */
+  pollMini(out: MiniInput, toStage: (x: number, y: number) => { x: number; y: number }): MiniInput {
+    const k = this.keys;
+    const p = this.pressed;
+    const m = toStage(this.state.mouseX, this.state.mouseY);
+    out.mx = m.x;
+    out.my = m.y;
+    out.down = this.mouseL;
+    out.downP = this.mouseLPressed;
+    out.upP = this.mouseLReleased;
+    out.rightP = this.mouseRPressed;
+    out.moveX = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
+    out.moveY = (k.has("KeyS") || k.has("ArrowDown") ? 1 : 0) - (k.has("KeyW") || k.has("ArrowUp") ? 1 : 0);
+    out.leftP = p.has("KeyA") || p.has("ArrowLeft");
+    out.rightKeyP = p.has("KeyD") || p.has("ArrowRight");
+    out.upKeyP = p.has("KeyW") || p.has("ArrowUp");
+    out.downKeyP = p.has("KeyS") || p.has("ArrowDown");
+    out.action = k.has("Space");
+    out.actionP = p.has("Space");
+    out.actionR = this.released.has("Space");
+    out.altP = p.has("KeyE") || p.has("KeyF");
+    out.alt2P = p.has("KeyQ") || p.has("ShiftLeft") || p.has("ShiftRight");
+    out.num = 0;
+    for (let i = 1; i <= 9; i++) if (p.has(`Digit${i}`)) out.num = i;
+    out.pressed = p.size ? [...p] : [];
+    this.pressed.clear();
+    this.released.clear();
+    this.mouseLPressed = false;
+    this.mouseRPressed = false;
+    this.mouseLReleased = false;
+    return out;
   }
 
   /** Bỏ trạng thái giữ chuột khi mở menu để không tự đánh khi quay lại. */
@@ -157,5 +205,9 @@ export class Input {
     this.mouseL = false;
     this.keys.clear();
     this.pressed.clear();
+    this.released.clear();
+    this.mouseLPressed = false;
+    this.mouseRPressed = false;
+    this.mouseLReleased = false;
   }
 }

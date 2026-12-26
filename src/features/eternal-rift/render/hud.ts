@@ -348,7 +348,7 @@ export class Hud {
   private hubHint(ctx: Ctx, W: number, H: number) {
     ctx.font = `700 14px ${this.font}`;
     ctx.textAlign = "center";
-    inkText(ctx, "WASD di chuyển  ·  F tương tác  ·  I túi đồ  ·  C nhân vật  ·  Thử chiêu lên hình nộm", W / 2, H - 118, CREAM, 3.4);
+    inkText(ctx, "WASD di chuyển  ·  F tương tác  ·  B nhiệm vụ  ·  N sổ tay  ·  I túi đồ  ·  C nhân vật", W / 2, H - 118, CREAM, 3.4);
   }
 
   /* -------------------------------- wave -------------------------------- */

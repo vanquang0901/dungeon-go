@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Game } from "../game/game";
 import { CharacterScreen, InventoryScreen, LoadoutScreen } from "./HubScreens";
+import { boardPending } from "../meta/quests";
+import { BoardScreen, ExpeditionScreen, JournalScreen, RanchScreen } from "./HavenScreens";
+import { MiniCorner, MiniScreen } from "./MiniScreens";
 import { Icon, useUi } from "./parts";
 import { BoonScreen, HelpScreen, PauseScreen, ResultScreen, TabScreen, TitleScreen, UpgradeScreen } from "./RunScreens";
 
@@ -49,6 +52,7 @@ function GalleryView({ fontFamily, page }: { fontFamily: string; page: number })
 function Overlay({ game }: { game: Game }) {
   const ui = useUi(game);
   const s = ui.screen;
+  const pending = ui.scene === "hub" && s === "none" ? boardPending(game.save) : 0;
   return (
     <div className="rift-ui">
       {s === "title" ? <TitleScreen game={game} /> : null}
@@ -61,10 +65,20 @@ function Overlay({ game }: { game: Game }) {
       {s === "inventory" ? <InventoryScreen game={game} ui={ui} /> : null}
       {s === "loadout" ? <LoadoutScreen game={game} ui={ui} /> : null}
       {s === "character" ? <CharacterScreen game={game} ui={ui} /> : null}
-      {s === "none" ? (
+      {s === "mini" ? <MiniScreen game={game} ui={ui} /> : null}
+      {s === "board" ? <BoardScreen game={game} /> : null}
+      {s === "ranch" ? <RanchScreen game={game} /> : null}
+      {s === "expedition" ? <ExpeditionScreen game={game} /> : null}
+      {s === "journal" ? <JournalScreen game={game} ui={ui} /> : null}
+      {s === "none" && ui.scene === "mini" ? <MiniCorner game={game} ui={ui} /> : null}
+      {s === "none" && ui.scene !== "mini" ? (
         <div className="rift-corner">
           {ui.scene === "hub" ? (
             <>
+              <button type="button" onClick={() => game.open("board")} title="Bảng Phiêu Lưu (B)">
+                Nhiệm vụ{pending ? <em className="hv-dot">{pending}</em> : null}
+              </button>
+              <button type="button" onClick={() => game.openJournal("mats")} title="Sổ Tay Rift Haven (N)">Sổ tay</button>
               <button type="button" onClick={() => game.open("inventory")} title="Túi đồ (I)">Túi đồ</button>
               <button type="button" onClick={() => game.open("character")} title="Nhân vật (C)">Nhân vật</button>
             </>
@@ -76,7 +90,7 @@ function Overlay({ game }: { game: Game }) {
           <button type="button" className="is-icon" onClick={() => game.open("pause")} title="Tạm dừng (Esc)"><Icon name="menu" color="#f2c14e" size={22} /></button>
         </div>
       ) : null}
-      {ui.notice && s !== "none" && s !== "title" ? <div className="rift-notice" key={ui.notice.id}>{ui.notice.text}</div> : null}
+      {ui.notice && (s !== "none" || ui.scene === "mini") && s !== "title" ? <div className="rift-notice" key={ui.notice.id}>{ui.notice.text}</div> : null}
     </div>
   );
 }

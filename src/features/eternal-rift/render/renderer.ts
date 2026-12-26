@@ -14,7 +14,9 @@ import type { World } from "../game/world";
 import { type Appearance, drawChibi, type Outfit } from "./chibi";
 import { poseFor } from "./chibiAnim";
 import { alpha, type Ctx, drawGlow, ellipsePath, inkText, makeCanvas, OUTLINE, roundRectPath, sparkle, starPath } from "./draw";
-import { bakeGround, drawAltarFx, drawPondFx, drawProp, drawPropFx, getPropSprite, type Ground, GROUND_CLEAR, propShadow } from "./env";
+import { bakeGround, drawAltarFx, drawPondFx, drawProp, drawPropFx, getPropSprite, type Ground, GROUND_CLEAR, propRing, propShadow } from "./env";
+import { NPCS } from "./npcs";
+import { drawPet } from "./pets";
 import { drawMonster, drawStunStars } from "./monsters";
 
 interface DrawItem {
@@ -31,6 +33,7 @@ const K_PICKUP = 3;
 const K_PROJ = 4;
 const K_BLADE = 5;
 const K_FAIRY = 6;
+const K_PET = 7;
 
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -126,7 +129,7 @@ export class Renderer {
     for (const pr of map.props) {
       const sy = pr.y * ISO_Y;
       if (!vis(pr.x, sy, 260)) continue;
-      const sh = propShadow(pr.kind);
+      const sh = propShadow(pr);
       if (sh) {
         ctx.fillStyle = "rgba(40,24,46,0.2)";
         ellipsePath(ctx, pr.x, sy, sh * pr.scale, sh * pr.scale * 0.38);
@@ -176,6 +179,13 @@ export class Renderer {
       }
     }
     if (mods?.fairy && !p.dead) this.push(world.fairy.y, K_FAIRY, null);
+    const pet = world.pet;
+    if (pet.id) {
+      ctx.fillStyle = "rgba(40,24,46,0.2)";
+      ellipsePath(ctx, pet.x, pet.y * ISO_Y, 20, 8);
+      ctx.fill();
+      this.push(pet.y, K_PET, null);
+    }
     if (mods?.thornAura && !p.dead && world.phase === "fight") {
       ctx.save();
       ctx.translate(p.x, p.y * ISO_Y);
@@ -215,6 +225,10 @@ export class Renderer {
       switch (it.kind) {
         case K_PROP: {
           const pr = it.ref as Prop;
+          if (pr.kind === "npc") {
+            this.npc(ctx, pr, world, time);
+            break;
+          }
           // vật cao che nhân vật → mờ đi
           let target = 1;
           if (pr.tall && pr.y > p.y) {
@@ -244,6 +258,15 @@ export class Renderer {
         case K_BLADE:
           this.blade(ctx, world, it.n);
           break;
+        case K_PET: {
+          const q = world.pet;
+          if (q.id) {
+            drawPet(ctx, q.id, q.x, q.y * ISO_Y, {
+              scale: 1.1, anim: q.moving ? "run" : q.cheer > 0 ? "win" : "idle", time, flip: q.flip ? -1 : 1, evolved: q.evolved, shadow: false,
+            });
+          }
+          break;
+        }
         default:
           this.fairy(ctx, world, time);
       }
@@ -844,6 +867,52 @@ export class Renderer {
     }
   }
 
+  /** Người trông coi trạm: đứng thở, quay mặt theo người chơi và chào khi lại gần. */
+  private npc(ctx: Ctx, pr: Prop, world: World, time: number) {
+    const def = NPCS[pr.npc ?? ""];
+    if (!def) return;
+    const p = world.player;
+    const d = Math.hypot(p.x - pr.x, p.y - pr.y);
+    const near = d < 250;
+    // xa thì nhìn về phía camera, gần thì nhìn theo người chơi
+    const want = near ? Math.atan2(p.y - pr.y, p.x - pr.x) : Math.PI / 2;
+    const cur = pr.variant / 1000;
+    let diff = want - cur;
+    while (diff > Math.PI) diff -= TAU;
+    while (diff < -Math.PI) diff += TAU;
+    const ang = cur + diff * 0.12;
+    pr.variant = ang * 1000;
+    const t = time + pr.x * 0.013;
+    const wk = def.outfit.weapon?.kind ?? null;
+    drawChibi(ctx, {
+      x: pr.x, y: pr.y * ISO_Y, scale: 0.96, angle: ang, pose: poseFor("idle", (t % 1.2) / 1.2, t, wk, false),
+      look: def.look, outfit: def.outfit, time: t,
+    });
+    if (near && this.showLabels) {
+      const k = clamp((250 - d) / 60, 0, 1);
+      ctx.globalAlpha = k;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `800 12px ${this.font}`;
+      inkText(ctx, def.name, pr.x, pr.y * ISO_Y - 100, "#fff3c4", 4);
+      if (d < 170) {
+        ctx.font = `700 12px ${this.font}`;
+        const tw = ctx.measureText(def.hello).width + 18;
+        const by = pr.y * ISO_Y - 122 + Math.sin(time * 2.4 + pr.x) * 1.5;
+        ctx.beginPath();
+        roundRectPath(ctx, pr.x - tw / 2, by - 11, tw, 22, 11);
+        ctx.fillStyle = "#fffaf0";
+        ctx.fill();
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = OUTLINE;
+        ctx.fillText(def.hello, pr.x, by + 1);
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
   private ghosts(ctx: Ctx, world: World) {
     const gs = world.fx.ghosts;
     if (!gs.length) return;
@@ -1220,7 +1289,7 @@ export class Renderer {
     ctx.strokeStyle = `rgba(255,240,170,${0.6 + Math.sin(time * 5) * 0.25})`;
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.arc(0, 0, pr.kind === "portal" ? 118 : pr.kind === "tent" ? 130 : 62, 0, TAU);
+    ctx.arc(0, 0, propRing(pr), 0, TAU);
     ctx.stroke();
     ctx.restore();
   }

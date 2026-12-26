@@ -64,8 +64,9 @@ const CONTROLS: [string, string][] = [
   ["R", "Ultimate (khi thanh nộ đầy)"],
   ["Space", "Lướt – bất tử trong lúc lướt"],
   ["1", "Uống bình máu"],
-  ["F", "Tương tác ở Trại"],
+  ["F", "Tương tác ở Rift Haven"],
   ["I · C", "Túi đồ · Nhân vật"],
+  ["B · N", "Bảng Phiêu Lưu · Sổ tay (ở Rift Haven)"],
   ["Tab", "Bản đồ wave & build hiện tại"],
   ["Esc · P", "Tạm dừng / Cài đặt"],
   ["M", "Tắt / bật âm thanh"],
@@ -97,7 +98,9 @@ export function HelpScreen({ game }: { game: Game }) {
               <li>Sau mỗi wave, chọn <b>1 trong 3 nâng cấp</b>: Đồng → Bạc → Vàng → Kim cương. Nâng cấp chỉ tồn tại trong run.</li>
               <li><b>Vùng đỏ</b> trên mặt đất là đòn sắp giáng xuống — bước ra hoặc lướt qua.</li>
               <li>Trang bị, vàng, Mảnh Rift và kinh nghiệm nhặt được <b>giữ lại vĩnh viễn</b>, kể cả khi gục ngã.</li>
-              <li>Ở Trại: đổi vũ khí tại <b>giá vũ khí</b>, cường hoá ở <b>rương & đe</b>, tuỳ biến nhân vật ở <b>lều</b>, rồi bước vào <b>cổng Rift</b>.</li>
+              <li>Ở <b>Rift Haven</b>: đổi vũ khí tại <b>giá vũ khí</b>, cường hoá trong <b>rương</b>, tuỳ biến nhân vật ở <b>lều</b>, rồi bước vào <b>cổng Rift</b> phía bắc.</li>
+              <li>Quanh sảnh có <b>12 mini game</b>: khu Thu Thập (tây), Thao Trường (đông), xưởng Chế Tác (đông nam), khu Thú Cưng (tây nam). Nguyên liệu kiếm được dùng để <b>rèn đồ, pha thuốc, khắc cổ ngữ</b>.</li>
+              <li><b>Bảng Phiêu Lưu</b> giao nhiệm vụ ngày và tuần; <b>Trại Thám Hiểm</b> cử đoàn đi lấy nguyên liệu theo thời gian thật.</li>
               <li>Mỗi vũ khí có bộ kỹ năng riêng — hãy thử trên hình nộm trước khi vào trận.</li>
             </ul>
           </div>
@@ -304,6 +307,11 @@ export function ResultScreen({ game, ui }: { game: Game; ui: UiState }) {
         ) : (
           <p className="rift-empty">Chưa nhặt được trang bị nào. Elite và Boss luôn rơi đồ!</p>
         )}
+        {r.quests?.length ? (
+          <div className="hv-found is-quest">
+            <b>Nhiệm vụ hoàn thành:</b> {r.quests.join(" · ")} <small>(nhận thưởng ở Bảng Phiêu Lưu)</small>
+          </div>
+        ) : null}
         <div className="rift-row rift-center">
           <Btn onClick={() => game.enterHub()} hotkey="Enter">Về Trại</Btn>
           <Btn kind="green" onClick={() => game.startRun()}>Vào Rift lần nữa</Btn>
