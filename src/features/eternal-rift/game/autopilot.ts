@@ -8,7 +8,7 @@ import { emptyInput, type InputState } from "../core/input";
 import { dist, distToSegment } from "../core/math";
 import { insideMap } from "./map";
 import type { Enemy } from "./types";
-import type { World } from "./world";
+import { isSolid, type World } from "./world";
 
 export interface BotOpts {
   /** 0..1: mức phản xạ né đòn. 1 = né gần như hoàn hảo, 0.5 = người chơi thường. */
@@ -168,6 +168,26 @@ export class Autopilot {
         const l = Math.hypot(ex, ey) || 1;
         mx = ex / l;
         my = ey / l;
+        // cận chiến gần như đứng yên khi đang vung đòn: muốn né thì phải ngừng đánh
+        if (!ranged) {
+          s.attack = false;
+          s.attackPressed = false;
+          s.rmb = false;
+          s.q = false;
+          s.e = false;
+        }
+        // hướng né đâm thẳng vào thân quái lớn (vật cản) thì vòng sang bên như người chơi thật
+        for (const e of world.enemies) {
+          if (e.dead || e.z > 60 || !isSolid(e)) continue;
+          const d = dist(p.x, p.y, e.x, e.y);
+          if (d > e.radius + 90 || d < 1) continue;
+          const nx = (e.x - p.x) / d;
+          const ny = (e.y - p.y) / d;
+          if (mx * nx + my * ny < 0.25) continue;
+          mx = -ny * this.strafe;
+          my = nx * this.strafe;
+          break;
+        }
         if (!insideMap(world.map, p.x + mx * 140, p.y + my * 140, 30)) {
           mx = -p.x;
           my = -p.y;

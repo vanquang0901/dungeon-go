@@ -8,7 +8,7 @@ import type { InputState } from "../core/input";
 import { clamp, damp, dist, distToSegment, inArc, lerp, TAU } from "../core/math";
 import { rnd, rndPick } from "../core/rng";
 import type { SaveData } from "../core/save";
-import { type EliteAffix, DIFFICULTIES, type MonsterKey, MONSTERS, waveDmgScale, waveHpScale } from "../data/monsters";
+import { type EliteAffix, DIFFICULTIES, mobDmgScale, type MonsterKey, MONSTERS, waveDmgScale, waveHpScale } from "../data/monsters";
 import { type UpgradeDef } from "../data/upgrades";
 import { TOTAL_WAVES, type WaveDef, WAVES } from "../data/waves";
 import { Fx } from "../render/fx";
@@ -58,6 +58,16 @@ export const ELEMENT_COLOR: Record<Element, string> = {
 
 let nextId = 1;
 export const genId = () => nextId++;
+
+/** Khe hở giữ lại giữa người chơi và thân quái khi bước lao của đòn đánh thường dừng. */
+const BODY_GAP = 6;
+/** Phần bán kính thân quái thật sự chặn người chơi (nhỏ hơn 1 để không vướng vào rìa sprite). */
+const SOLID_BODY = 0.9;
+/** Tốc độ đẩy người chơi ra khi đang lọt trong thân quái (px/giây). */
+const BODY_PUSH_SPEED = 900;
+
+/** Quái đủ to và lì đòn để chặn đường người chơi như một vật cản. */
+export const isSolid = (e: Enemy) => e.boss || e.key === "dummy" || e.def.knockResist >= 0.5;
 
 export class World {
   map: GameMap;
@@ -198,6 +208,11 @@ export class World {
       else updateEnemy(this, e, edt);
     }
     this.separateEnemies();
+    if (this.blockPlayer(dt)) {
+      // bị thân quái đẩy thì vẫn không được lọt vào cây hay ra ngoài biên
+      clampToMap(this.map, p, PLAYER_RADIUS + 26);
+      resolveObstacles(this.map, p, PLAYER_RADIUS);
+    }
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       if (e.dead && e.deathT > 0.5) {
@@ -988,13 +1003,21 @@ export class World {
     z.onTrigger?.(z);
   }
 
+  private removeZone(z: Zone) {
+    const i = this.zones.indexOf(z);
+    if (i >= 0) this.zones.splice(i, 1);
+  }
+
   private updateZones(dt: number, edt: number) {
     for (let i = this.zones.length - 1; i >= 0; i--) {
+      // Đòn của một vùng có thể hạ boss; lúc đó danh sách vùng bị lọc lại ngay giữa
+      // vòng lặp nên chỉ số có thể vượt quá mảng mới. Vì vậy luôn gỡ theo đối tượng.
       const z = this.zones[i];
+      if (!z) continue;
       const d = z.owner === "enemy" ? edt : dt;
       if (z.follow && !z.triggered) {
         if (z.follow.dead) {
-          this.zones.splice(i, 1);
+          this.removeZone(z);
           continue;
         }
         z.x = z.follow.x;
@@ -1025,7 +1048,7 @@ export class World {
       }
       if (z.t >= z.linger) {
         z.onEnd?.(z);
-        this.zones.splice(i, 1);
+        this.removeZone(z);
       }
     }
   }
@@ -1153,7 +1176,8 @@ export class World {
   spawnEnemy(key: MonsterKey, x: number, y: number, affix: EliteAffix | null = null, summoned = false): Enemy {
     const wave = this.run?.wave ?? 1;
     const diff = this.difficulty;
-    const e = createEnemy(key, x, y, waveHpScale(wave) * diff.hp, waveDmgScale(wave) * diff.dmg, affix);
+    const dmgScale = MONSTERS[key].tier === "boss" ? waveDmgScale(wave) : mobDmgScale(wave);
+    const e = createEnemy(key, x, y, waveHpScale(wave) * diff.hp, dmgScale * diff.dmg, affix);
     e.summoned = summoned;
     this.enemies.push(e);
     this.fx.ring(x, y, 10, e.radius * 2.6, 0.35, "#c9a0ff", 5);
@@ -1169,6 +1193,62 @@ export class World {
       this.player.invuln = Math.max(this.player.invuln, 2.6);
     }
     return e;
+  }
+
+  /**
+   * Quãng đường còn trống phía trước (theo hướng `ang`) trước khi chạm thân con quái
+   * gần nhất. Bước lao của đòn đánh thường dừng ở đây thay vì xuyên qua mục tiêu.
+   */
+  lungeRoom(x: number, y: number, ang: number, max: number) {
+    const cx = Math.cos(ang);
+    const cy = Math.sin(ang);
+    let room = max;
+    for (const e of this.enemies) {
+      if (e.dead || e.spawnT > 0 || e.z > 60) continue;
+      const dx = e.x - x;
+      const dy = e.y - y;
+      const along = dx * cx + dy * cy;
+      if (along <= 0) continue;
+      const reach = PLAYER_RADIUS + e.radius + BODY_GAP;
+      const side = Math.abs(dy * cx - dx * cy);
+      if (side >= reach) continue;
+      room = Math.min(room, along - Math.sqrt(reach * reach - side * side));
+    }
+    return Math.max(0, room);
+  }
+
+  /**
+   * Thân quái lớn (boss, hình nộm, quái đỡ đòn, Elite) là vật cản với người chơi:
+   * đi bộ hay lao vào đều bị chặn ở mép thân. Lướt vẫn xuyên qua được để né đòn,
+   * nếu dừng bên trong thì bị đẩy dần ra ngoài.
+   */
+  blockPlayer(dt: number) {
+    const p = this.player;
+    if (p.dead || p.dashT > 0 || p.z > 30) return false;
+    let hit = false;
+    for (const e of this.enemies) {
+      if (e.dead || e.spawnT > 0 || e.z > 60 || !isSolid(e)) continue;
+      const dx = p.x - e.x;
+      const dy = p.y - e.y;
+      const min = PLAYER_RADIUS + e.radius * SOLID_BODY;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= min * min) continue;
+      const d = Math.sqrt(d2);
+      // tâm trùng nhau (boss đáp ngay lên đầu): đẩy ngược hướng đang nhìn
+      const nx = d > 0.001 ? dx / d : -Math.cos(p.facing);
+      const ny = d > 0.001 ? dy / d : -Math.sin(p.facing);
+      const push = Math.min(min - d, BODY_PUSH_SPEED * dt);
+      p.x += nx * push;
+      p.y += ny * push;
+      // bỏ phần vận tốc đang húc vào thân quái, giữ phần trượt dọc mép
+      const into = p.vx * nx + p.vy * ny;
+      if (into < 0) {
+        p.vx -= nx * into;
+        p.vy -= ny * into;
+      }
+      hit = true;
+    }
+    return hit;
   }
 
   private separateEnemies() {
@@ -1445,7 +1525,7 @@ export class World {
   private updateHazard(wave: WaveDef, dt: number) {
     if (!wave.hazard) return;
     const p = this.player;
-    const scale = waveDmgScale(wave.n) * this.difficulty.dmg;
+    const scale = mobDmgScale(wave.n) * this.difficulty.dmg;
     this.hazardT -= dt;
     if (this.hazardT > 0) return;
     if (wave.hazard === "brambles") {

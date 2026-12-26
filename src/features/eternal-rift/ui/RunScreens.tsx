@@ -266,7 +266,7 @@ export function ResultScreen({ game, ui }: { game: Game; ui: UiState }) {
   return (
     <div className={`rift-modal rift-result-bg ${r.victory ? "is-win" : "is-lose"}`}>
       <div className="rift-panel rift-result">
-        <h2 className={`rift-result-title ${r.victory ? "rift-gold" : ""}`}>{r.victory ? "RIFT ĐÃ KHÉP LẠI!" : "GỤC NGÃ…"}</h2>
+        <h2 className={`rift-result-title ${r.victory ? "rift-gold" : ""}`}>{r.victory ? "RIFT ĐÃ KHÉP LẠI!" : r.abandoned ? "RỜI RIFT" : "GỤC NGÃ…"}</h2>
         <p className="rift-result-sub">
           {WEAPON_TYPE_NAME[r.weapon]} · Độ khó <b style={{ color: diff.color }}>{diff.name}</b>
           {r.record ? <span className="rift-badge">Kỷ lục mới!</span> : null}
@@ -290,15 +290,20 @@ export function ResultScreen({ game, ui }: { game: Game; ui: UiState }) {
         </div>
         <h3>Chiến lợi phẩm ({r.loot.length}){r.salvaged ? <small> · túi đầy, đã tự phân giải {r.salvaged} món yếu nhất</small> : null}</h3>
         {r.loot.length ? (
-          <div className="rift-loot">
-            {r.loot.map((it) => (
-              <ItemTile key={it.uid} item={{ ...it, isNew: false }} size={56} selected={sel === it.uid} onClick={() => setSel(it.uid)} onHover={() => setSel(it.uid)} />
-            ))}
+          <div className="rift-result-loot">
+            <div className="rift-loot">
+              {r.loot.map((it) => (
+                <ItemTile key={it.uid} item={{ ...it, isNew: false }} size={56} selected={sel === it.uid} onClick={() => setSel(it.uid)} onHover={() => setSel(it.uid)} />
+              ))}
+            </div>
+            {/* chỗ xem chi tiết có sẵn kích thước nên rê chuột qua các món không làm bảng nhảy */}
+            <div className="rift-result-detail">
+              {picked ? <ItemDetail item={picked} /> : <p className="rift-inspect-empty">Rê chuột lên một món để xem chi tiết.</p>}
+            </div>
           </div>
         ) : (
           <p className="rift-empty">Chưa nhặt được trang bị nào. Elite và Boss luôn rơi đồ!</p>
         )}
-        {picked ? <ItemDetail item={picked} /> : null}
         <div className="rift-row rift-center">
           <Btn onClick={() => game.enterHub()} hotkey="Enter">Về Trại</Btn>
           <Btn kind="green" onClick={() => game.startRun()}>Vào Rift lần nữa</Btn>

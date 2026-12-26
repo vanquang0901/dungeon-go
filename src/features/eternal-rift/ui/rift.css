@@ -780,8 +780,53 @@
   margin-bottom: 10px;
 }
 
-.rift-result > .rift-row {
-  margin-top: 16px;
+/*
+ * Chiến lợi phẩm bên trái, chi tiết món đang xem bên phải. Cả hai cùng một chiều cao cố định
+ * và tự cuộn: run dài rơi 40-50 món cũng không làm bảng dài quá màn hình.
+ */
+.rift-result-loot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 12px;
+  height: 236px;
+}
+
+.rift-result .rift-loot,
+.rift-result-detail {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cream-3) transparent;
+}
+
+.rift-result .rift-loot {
+  align-content: flex-start;
+  margin: 0;
+  padding: 4px;
+}
+
+.rift-result-detail .rift-detail-head .rift-tile {
+  display: none;
+}
+
+.rift-result-detail .rift-inspect-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+/* Hàng nút cuối luôn nằm trong tầm mắt, kể cả khi bảng phải cuộn ở cửa sổ thấp. */
+.rift-result > .rift-row,
+.rift-tab > .rift-row {
+  position: sticky;
+  bottom: -22px;
+  z-index: 2;
+  margin: 12px -24px -22px;
+  padding: 12px 24px 20px;
+  background: linear-gradient(180deg, rgba(255, 243, 220, 0) 0, var(--cream-2) 12px);
 }
 
 /* ---------------------------------- ô đồ ---------------------------------- */
@@ -1327,13 +1372,18 @@
   background: linear-gradient(90deg, #7ee0ff, #b48cff);
 }
 
+/* Chân bảng dính đáy: ở cửa sổ thấp bảng phải cuộn nhưng độ khó và nút vào Rift vẫn luôn thấy. */
 .rift-portal-foot {
+  position: sticky;
+  bottom: -22px;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 16px;
-  margin-top: 10px;
-  padding-top: 10px;
+  margin: 10px -24px -22px;
+  padding: 10px 24px 20px;
   border-top: 3px dashed var(--cream-3);
+  background: var(--cream-2);
 }
 
 .rift-portal-left {
@@ -1671,12 +1721,16 @@
     font-size: 23px;
   }
 
-  .rift-inv-body {
-    grid-template-columns: 220px minmax(0, 1fr);
+  .rift-result-loot {
+    height: 148px;
   }
 
-  .rift-inspect {
-    grid-column: span 2;
+  .rift-result > .rift-row,
+  .rift-tab > .rift-row,
+  .rift-portal-foot {
+    bottom: -16px;
+    margin: 10px -16px -16px;
+    padding: 10px 16px 14px;
   }
 
   .rift-char-body {
@@ -1711,7 +1765,93 @@
   }
 }
 
+/* Nút góc màn hình xếp dọc khi cửa sổ không đủ rộng, để không đè lên thanh kỹ năng. */
+@media (max-width: 1200px) {
+  .rift-corner {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+  }
+}
+
+/* Túi đồ ở cửa sổ hẹp: vẫn đủ ba cột, cột chi tiết thu gọn lại. */
+@media (max-width: 1000px) {
+  .rift-inv-body {
+    grid-template-columns: 250px minmax(0, 1fr) 264px;
+    gap: 12px;
+  }
+}
+
+/* Hẹp hơn nữa: chi tiết món đồ thành dải ngang phía dưới, nút thao tác luôn trong tầm nhìn. */
+@media (max-width: 860px) {
+  .rift-inv-body {
+    grid-template-columns: 250px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .rift-inspect {
+    display: grid;
+    grid-column: span 2;
+    grid-template-columns: minmax(0, 1fr) 220px;
+    align-items: start;
+    overflow: visible;
+  }
+
+  .rift-inspect .rift-detail {
+    max-height: 236px;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+
+  .rift-inspect-empty {
+    grid-column: span 2;
+  }
+}
+
+/* Rất hẹp: xếp thành một cột, cả bảng cuộn dọc thay vì ép các khối chồng lên nhau. */
 @media (max-width: 720px) {
+  .rift-result-loot {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 140px auto;
+    height: auto;
+  }
+
+  .rift-result-detail {
+    max-height: 190px;
+  }
+
+  .rift-inv {
+    height: auto;
+  }
+
+  .rift-inv-body {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+  }
+
+  .rift-doll,
+  .rift-bag,
+  .rift-inspect {
+    flex: none;
+    overflow: visible;
+  }
+
+  .rift-inspect {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rift-inspect .rift-detail {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .rift-grid {
+    flex: none;
+    max-height: 320px;
+  }
+
   .rift-help-grid,
   .rift-result-grid,
   .rift-tab-grid,

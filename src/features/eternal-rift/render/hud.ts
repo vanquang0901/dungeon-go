@@ -24,6 +24,11 @@ export interface Toast {
 
 const CREAM = "#fff6e0";
 const PANEL = "rgba(64,38,44,0.82)";
+/** Mép phải của cụm chân dung + thanh máu, tính theo toạ độ HUD. */
+const PLAYER_PANEL_RIGHT = 368;
+const MINIMAP_R = 66;
+/** Bề ngang góc phải mà bản đồ nhỏ chiếm, tính cả lề. */
+const MINIMAP_SPACE = MINIMAP_R * 2 + 22;
 
 const UPGRADE_BY_ID = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));
 
@@ -151,7 +156,7 @@ export class Hud {
 
     // máu
     const bx = x + 100;
-    const bw = 250;
+    const bw = PLAYER_PANEL_RIGHT - bx;
     const k = clamp01(p.hp / st.maxHp);
     this.hpLag = this.hpLag < k ? k : damp(this.hpLag, k, 3, dt);
     const low = k < 0.3 && !p.dead;
@@ -352,15 +357,20 @@ export class Hud {
     const run = world.run;
     const wave = world.wave;
     if (!run || !wave) return;
-    const cx = W / 2;
     const pw = 360;
+    // Cửa sổ hẹp: bảng wave lùi vào khoảng trống giữa thanh máu (trái) và bản đồ nhỏ (phải)
+    // thay vì nằm chính giữa rồi đè lên thanh máu.
+    const lo = PLAYER_PANEL_RIGHT + 12 + pw / 2;
+    const hi = W - MINIMAP_SPACE - 12 - pw / 2;
+    const cx = lo <= hi ? clamp(W / 2, lo, hi) : (lo + hi) / 2;
     this.panel(ctx, cx - pw / 2, 12, pw, 62, 20);
     ctx.textAlign = "center";
     ctx.font = `800 19px ${this.font}`;
     inkText(ctx, `WAVE ${wave.n} / ${TOTAL_WAVES}`, cx - 84, 32, "#ffe58a", 3.6);
     ctx.font = `700 13px ${this.font}`;
     ctx.fillStyle = "#f3dcc0";
-    let sub = `${WAVE_KIND_LABEL[wave.kind]} · ${wave.title}`;
+    // wave boss: chỉ ghi tên gọn, danh hiệu đầy đủ đã nằm trên thanh máu boss ngay bên dưới
+    let sub = `${WAVE_KIND_LABEL[wave.kind]} · ${wave.boss ? MONSTERS[wave.boss].name : wave.title}`;
     if (world.phase === "fight") {
       if (wave.surviveFor) sub = `Sống sót: ${Math.max(0, Math.ceil(wave.surviveFor - world.waveT))} giây`;
       else if (!wave.boss) {
@@ -517,7 +527,7 @@ export class Hud {
 
   private minimap(ctx: Ctx, world: World, W: number, time: number) {
     const map = world.map;
-    const R = 66;
+    const R = MINIMAP_R;
     const cx = W - R - 22;
     const cy = R + 20;
     const k = (R - 8) / Math.max(map.ax, map.ay);

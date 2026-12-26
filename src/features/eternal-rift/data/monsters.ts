@@ -112,7 +112,7 @@ export const MONSTERS: Record<MonsterKey, MonsterDef> = {
   },
   nyx: {
     id: "boss_nyx_rift_moth", key: "nyx", name: "Nyx", title: "Nữ Hoàng Bướm Vực Thẳm", role: "Boss cuối", tier: "boss",
-    hp: 9000, dmg: 26, speed: 150, radius: 46, height: 150, attackRange: 0, xp: 600, gold: [260, 320], knockResist: 1,
+    hp: 5800, dmg: 26, speed: 150, radius: 46, height: 150, attackRange: 0, xp: 600, gold: [260, 320], knockResist: 1,
     desc: "Kẻ canh giữ vết nứt. Vũ điệu cánh bướm phủ kín bầu trời.",
   },
   dummy: {
@@ -141,3 +141,8 @@ export const DIFFICULTIES = [
 
 export const waveHpScale = (wave: number) => 1 + 0.15 * (wave - 1);
 export const waveDmgScale = (wave: number) => 1 + 0.055 * (wave - 1);
+/**
+ * Quái thường, Elite và hiểm hoạ đánh đau dần từ wave 6 để nửa sau run còn áp lực.
+ * Boss không tính: nhịp của boss do bộ đòn và lượng máu quyết định.
+ */
+export const mobDmgScale = (wave: number) => waveDmgScale(wave) * (1 + 0.04 * Math.max(0, wave - 5));

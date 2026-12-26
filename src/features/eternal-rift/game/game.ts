@@ -70,6 +70,8 @@ export interface RunResult {
   picks: { id: string; stacks: number }[];
   boon: BoonDef | null;
   record: boolean;
+  /** Người chơi tự rời Rift từ bảng tạm dừng, không phải gục ngã. */
+  abandoned: boolean;
 }
 
 export interface UiState {
@@ -195,6 +197,9 @@ export class Game {
   getState = () => this.ui;
 
   private setUi(patch: Partial<UiState>) {
+    // Thông báo nổi thuộc về màn hình đang mở. Đổi màn hình thì bỏ nó đi, nếu không lần mở
+    // bảng kế tiếp sẽ dựng lại đúng thông báo cũ và phát lại hiệu ứng.
+    if (patch.screen !== undefined && patch.screen !== this.ui.screen && patch.notice === undefined) patch = { ...patch, notice: null };
     this.ui = { ...this.ui, ...patch };
     for (const fn of this.listeners) fn();
   }
@@ -480,11 +485,11 @@ export class Game {
 
   abandonRun() {
     if (this.ui.scene !== "run" || !this.world.run) return;
-    this.finalize(false, null);
+    this.finalize(false, null, true);
   }
 
   /** Tổng kết run: chuyển phần thưởng tạm thời thành tiến trình vĩnh viễn (GDD 10). */
-  private finalize(victory: boolean, boon: BoonDef | null) {
+  private finalize(victory: boolean, boon: BoonDef | null, abandoned = false) {
     const run = this.world.run;
     if (!run || this.ui.result) return;
     const save = this.save;
@@ -555,7 +560,7 @@ export class Game {
       damageDealt: Math.round(run.damageDealt), damageTaken: Math.round(run.damageTaken), bestHit: Math.round(run.bestHit),
       gold, shards, xp, masteryXp: mastery, loot, salvaged, levelBefore, levelAfter: save.level,
       masteryBefore, masteryAfter: masteryLevel(save.mastery[run.weapon]).level,
-      unlocked, picks: [...run.picks], boon, record,
+      unlocked, picks: [...run.picks], boon, record, abandoned,
     };
     this.input.release();
     this.audio.setMood(victory ? "calm" : "hub");

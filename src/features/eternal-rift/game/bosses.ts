@@ -243,6 +243,14 @@ function thornRing(world: World, e: Enemy, n: number, off: number, speed: number
   world.sfx("shoot", 0.6);
 }
 
+/**
+ * Đòn nện của Hộ Vệ. Thân boss là vật cản nên người đứng sát không còn chạy xuyên
+ * qua nó để thoát: vùng nện và thời gian cảnh báo phải đủ cho người cận chiến kịp
+ * chạy vòng ra ngoài (khoảng 215px trong hơn 1 giây).
+ */
+const TREANT_SLAM_R = 220;
+const TREANT_SLAM_DELAY = 1.15;
+
 function treant(world: World, e: Enemy, dt: number) {
   const p = world.player;
   const m = e.mem;
@@ -288,7 +296,7 @@ function treant(world: World, e: Enemy, dt: number) {
         const cx = e.x + Math.cos(ang) * 130;
         const cy = e.y + Math.sin(ang) * 130;
         world.addZone({
-          x: cx, y: cy, r: 250, delay: 0.95, dmg: e.dmg * 1.5, owner: "enemy", style: "slam", knock: 460,
+          x: cx, y: cy, r: TREANT_SLAM_R, delay: TREANT_SLAM_DELAY, dmg: e.dmg * 1.5, owner: "enemy", style: "slam", knock: 460,
           onTrigger: (z) => {
             world.fx.shake(0.9);
             world.hitstop = Math.max(world.hitstop, 0.06);
@@ -321,8 +329,8 @@ function treant(world: World, e: Enemy, dt: number) {
       }
       break;
     case "slam":
-      e.anim = e.stateT < 0.95 ? "windup" : "attack";
-      if (e.stateT >= 1.35) {
+      e.anim = e.stateT < TREANT_SLAM_DELAY ? "windup" : "attack";
+      if (e.stateT >= TREANT_SLAM_DELAY + 0.4) {
         setState(e, "rest");
         m.restFor = 0.9;
       }
@@ -403,6 +411,13 @@ const NYX_LISTS = [
   ["dive", "spiral", "beams", "moons", "dive", "summon"],
 ];
 
+/** Bán kính Nyx lượn quanh người chơi lúc chờ ra đòn. */
+const NYX_ORBIT = 230;
+/** Thời gian (giây) của cú bổ nhào cuối trong chuỗi: đủ để lướt qua người chơi chừng 150px. */
+const NYX_LAST_DIVE = 0.34;
+/** Thời gian kiệt sức sau chuỗi bổ nhào, theo phase. */
+const NYX_TIRED = [2.6, 2.3, 2.0];
+
 function nyxBlink(world: World, e: Enemy, x: number, y: number) {
   world.fx.burst(e.x, e.y, 70, 16, { kind: "petal", color: ["#c9a0ff", "#ff9ad5", "#ffffff"], speed: [60, 240], up: [20, 200], life: [0.4, 0.8], size: [5, 9], g: 60 });
   world.fx.ring(e.x, e.y, 60, 10, 0.25, "#c9a0ff", 5);
@@ -435,10 +450,9 @@ function nyxBeams(world: World, e: Enemy, count: number, off: number) {
 function nyx(world: World, e: Enemy, dt: number) {
   const p = world.player;
   const m = e.mem;
-  const d = dist(e.x, e.y, p.x, p.y);
   const ang = Math.atan2(p.y - e.y, p.x - e.x);
   const ph = e.phase;
-  const calm = e.state === "idle" || e.state === "rest";
+  const calm = e.state === "idle" || e.state === "rest" || e.state === "tired";
   if (calm && ph === 0 && e.hp < e.maxHp * 0.66) {
     phaseShift(world, e, 1, "VŨ ĐIỆU CÁNH BƯỚM ĐÊM", "#c9a0ff");
     return;
@@ -447,8 +461,9 @@ function nyx(world: World, e: Enemy, dt: number) {
     phaseShift(world, e, 2, "VỰC THẲM THỨC GIẤC", "#ff7ab8");
     return;
   }
-  // bay lơ lửng
-  e.z = e.state === "dash" ? 10 : 26 + Math.sin(e.animT * 2.4) * 8;
+  // bay lơ lửng; kiệt sức thì đáp hẳn xuống đất. Đổi độ cao mượt để không giật hình.
+  const hover = e.state === "tired" ? 0 : e.state === "dash" ? 10 : 26 + Math.sin(e.animT * 2.4) * 8;
+  e.z += (hover - e.z) * Math.min(1, dt * 12);
   switch (e.state) {
     case "roar":
       e.anim = "cast";
@@ -471,8 +486,8 @@ function nyx(world: World, e: Enemy, dt: number) {
       face(e, ang);
       // lượn quanh người chơi ở khoảng cách vừa phải
       const orbit = Math.atan2(e.y - p.y, e.x - p.x) + 0.7;
-      const gx = p.x + Math.cos(orbit) * 300;
-      const gy = p.y + Math.sin(orbit) * 300;
+      const gx = p.x + Math.cos(orbit) * NYX_ORBIT;
+      const gy = p.y + Math.sin(orbit) * NYX_ORBIT;
       if (insideMap(world.map, gx, gy, 120)) stepE(e, Math.atan2(gy - e.y, gx - e.x), speedOf(e), dt);
       else stepE(e, Math.atan2(-e.y, -e.x), speedOf(e), dt);
       if (e.stateT < [1.05, 0.8, 0.55][ph]) break;
@@ -567,14 +582,18 @@ function nyx(world: World, e: Enemy, dt: number) {
           }
         }
       }
-      if (e.stateT >= 0.5 || !insideMap(world.map, e.x, e.y, 90)) {
+      // cú bổ nhào cuối dừng ngay sau lưng người chơi thay vì bay hết sân
+      const last = (m.n ?? 1) <= 1;
+      if (e.stateT >= (last ? NYX_LAST_DIVE : 0.5) || !insideMap(world.map, e.x, e.y, 90)) {
         clampToMap(world.map, e, 90);
         m.n = (m.n ?? 1) - 1;
         m.fired = 0;
         if (m.n > 0) setState(e, "aim");
         else {
-          setState(e, "rest");
-          m.restFor = 1.4;
+          // bổ nhào liên hoàn xong thì kiệt sức: cửa sổ phản công cho cả cận chiến
+          setState(e, "tired");
+          world.fx.text(e.x, e.y, e.def.height + 20, "Kiệt sức!", "#ffe86b", 20, true);
+          world.fx.dust(e.x, e.y, 8);
         }
       }
       break;
@@ -645,10 +664,13 @@ function nyx(world: World, e: Enemy, dt: number) {
         m.restFor = 0.7;
       }
       break;
-    default:
-      // nghỉ: đáp thấp xuống, dễ trúng đòn
+    case "tired":
       e.anim = "rest";
-      if (d < 120) stepE(e, ang + Math.PI, speedOf(e) * 0.4, dt);
+      if (e.stateT >= NYX_TIRED[ph]) setState(e, "idle");
+      break;
+    default:
+      // nghỉ: đứng yên tại chỗ, dễ trúng đòn
+      e.anim = "rest";
       if (e.stateT >= (m.restFor ?? 1)) setState(e, "idle");
   }
 }

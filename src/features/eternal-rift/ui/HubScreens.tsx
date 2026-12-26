@@ -5,7 +5,7 @@
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { formatNumber, formatTime } from "../core/math";
 import { EYE_COLORS, HAIR_COLORS, INVENTORY_CAP, MAX_MASTERY, masteryLevel, SKIN_COLORS, xpForLevel } from "../core/save";
-import { RARITIES, RARITY_INFO, type Rarity, type Slot, SLOT_NAME, SLOTS } from "../data/equipment";
+import { type Item, RARITIES, RARITY_INFO, type Rarity, type Slot, SLOT_NAME, SLOTS } from "../data/equipment";
 import { DIFFICULTIES, MONSTERS } from "../data/monsters";
 import { WAVE_KIND_LABEL, WAVES } from "../data/waves";
 import { type AbilitySlot, WEAPONS } from "../data/weapons";
@@ -54,7 +54,8 @@ export function InventoryScreen({ game, ui }: { game: Game; ui: UiState }) {
   const [sel, setSel] = useState<string | null>(null);
   const [bulk, setBulk] = useState(false);
   const worn = equippedItems(save.inventory, save.equipped);
-  const wornUids = new Set(Object.values(save.equipped));
+  // chỉ đánh dấu món đang thật sự có tác dụng: tay phụ bị vũ khí hai tay khoá thì không tính
+  const wornUids = new Set((Object.values(worn) as Item[]).map((i) => i.uid));
   const outfit = useMemo(() => outfitOf(equippedItems(save.inventory, save.equipped)), [save.inventory, save.equipped, ui.rev]); // eslint-disable-line react-hooks/exhaustive-deps -- rev báo save đã đổi tại chỗ
   const items = useMemo(() => {
     const list = save.inventory.filter((i) => filter === "all" || baseOf(i).slot === filter);

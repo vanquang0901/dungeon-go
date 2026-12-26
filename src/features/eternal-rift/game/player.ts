@@ -207,6 +207,9 @@ export class Player {
       this.vy = damp(this.vy, 0, 6, dt);
       this.x += this.vx * dt;
       this.y += this.vy * dt;
+      // xác bị hất văng vẫn phải nằm trong arena, không trượt ra khoảng không hay vào thân cây
+      clampToMap(world.map, this, PLAYER_RADIUS + 26);
+      resolveObstacles(world.map, this, PLAYER_RADIUS);
       return;
     }
     if (this.victory) {
@@ -337,8 +340,14 @@ export class Player {
       if (this.action === a) {
         moveMult = a.moveMult;
         if (a.t < a.forceUntil) {
-          this.vx = a.fvx;
-          this.vy = a.fvy;
+          let k = 1;
+          if (a.basic) {
+            // bước lao của đòn đánh thường dừng ở mép thân mục tiêu, không xuyên qua nó
+            const step = Math.hypot(a.fvx, a.fvy) * dt;
+            if (step > 0) k = Math.min(1, world.lungeRoom(this.x, this.y, Math.atan2(a.fvy, a.fvx), step) / step);
+          }
+          this.vx = a.fvx * k;
+          this.vy = a.fvy * k;
           forced = true;
         }
         if (a.t >= a.dur) {
