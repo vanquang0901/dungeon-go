@@ -12,6 +12,7 @@ import { TOTAL_WAVES, WAVE_KIND_LABEL, WAVES } from "../data/waves";
 import { WEAPONS } from "../data/weapons";
 import type { Game, UiState } from "../game/game";
 import { stacksOf } from "../game/run";
+import { CloudTitleLine } from "./CloudUi";
 import { Btn, Icon, ItemDetail, ItemTile, Key } from "./parts";
 
 const UP_BY_ID = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));
@@ -36,9 +37,8 @@ export function TitleScreen({ game }: { game: Game }) {
           <div className="rift-title-save">
             {game.save.name} · Cấp {game.save.level} · {game.save.records.wins} lần khép Rift · Wave cao nhất {game.save.records.bestWave}
           </div>
-        ) : (
-          <div className="rift-title-save">Tiến trình được lưu tự động trên máy này</div>
-        )}
+        ) : null}
+        <CloudTitleLine />
         {returning ? (
           confirm ? (
             <div className="rift-row">

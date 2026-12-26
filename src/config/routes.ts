@@ -18,7 +18,8 @@ export const PUBLIC_PAGES: readonly string[] = [
 ];
 
 /**
- * Trang chạy hoàn toàn ở trình duyệt và không đọc session (game lưu bằng localStorage).
+ * Trang chạy hoàn toàn ở trình duyệt nên server không cần đọc session. Game tự đọc session
+ * và đồng bộ save lên Supabase bằng client trình duyệt (src/features/eternal-rift/cloud).
  * proxy.ts bỏ qua Supabase cho các trang này, nên game chơi được cả khi chưa điền key.
  */
 export const SESSIONLESS_PAGES: readonly string[] = [ROUTES.play];

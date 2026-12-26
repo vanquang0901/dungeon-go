@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { type CloudSession, openCloudSession } from "../cloud/runtime";
 import { Game } from "../game/game";
+import { CloudChip, CloudConflictScreen, CloudLiveConflict, useCloudStatus } from "./CloudUi";
 import { CharacterScreen, InventoryScreen, LoadoutScreen } from "./HubScreens";
 import { boardPending } from "../meta/quests";
 import { BoardScreen, ExpeditionScreen, JournalScreen, RanchScreen } from "./HavenScreens";
@@ -49,8 +51,9 @@ function GalleryView({ fontFamily, page }: { fontFamily: string; page: number })
   return <canvas ref={ref} className="rift-canvas" />;
 }
 
-function Overlay({ game }: { game: Game }) {
+function Overlay({ game, cloud }: { game: Game; cloud: CloudSession }) {
   const ui = useUi(game);
+  const sync = useCloudStatus();
   const s = ui.screen;
   const pending = ui.scene === "hub" && s === "none" ? boardPending(game.save) : 0;
   return (
@@ -71,6 +74,7 @@ function Overlay({ game }: { game: Game }) {
       {s === "expedition" ? <ExpeditionScreen game={game} /> : null}
       {s === "journal" ? <JournalScreen game={game} ui={ui} /> : null}
       {s === "none" && ui.scene === "mini" ? <MiniCorner game={game} ui={ui} /> : null}
+      {s === "none" && ui.scene === "hub" ? <CloudChip /> : null}
       {s === "none" && ui.scene !== "mini" ? (
         <div className="rift-corner">
           {ui.scene === "hub" ? (
@@ -91,11 +95,48 @@ function Overlay({ game }: { game: Game }) {
         </div>
       ) : null}
       {ui.notice && (s !== "none" || ui.scene === "mini") && s !== "title" ? <div className="rift-notice" key={ui.notice.id}>{ui.notice.text}</div> : null}
+      {/* Chỉ chen vào khi đang ở sảnh hoặc trong bảng, không cắt ngang một trận đang đánh. */}
+      {sync.state === "conflict" && (ui.scene === "hub" || s !== "none") ? <CloudLiveConflict sync={cloud.sync} /> : null}
     </div>
   );
 }
 
+/** Chọn xong bản save (trên máy hay trên tài khoản) rồi mới dựng game. */
 function GameView({ fontFamily }: { fontFamily: string }) {
+  const [cloud, setCloud] = useState<CloudSession | null>(null);
+  const [resolved, setResolved] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    let session: CloudSession | null = null;
+    void openCloudSession().then((opened) => {
+      if (!alive) {
+        opened.dispose();
+        return;
+      }
+      session = opened;
+      setCloud(opened);
+    });
+    return () => {
+      alive = false;
+      session?.dispose();
+    };
+  }, []);
+
+  if (!cloud) {
+    return (
+      <div className="rift-loading">
+        <div className="rift-loading-orb" />
+        <p>Đang tải tiến trình…</p>
+      </div>
+    );
+  }
+  if (cloud.result.kind === "conflict" && !resolved) {
+    return <CloudConflictScreen sync={cloud.sync} conflict={cloud.result} onDone={() => setResolved(true)} />;
+  }
+  return <GameCanvas fontFamily={fontFamily} cloud={cloud} />;
+}
+
+function GameCanvas({ fontFamily, cloud }: { fontFamily: string; cloud: CloudSession }) {
   const [game, setGame] = useState<Game | null>(null);
   const attach = useCallback(
     (el: HTMLCanvasElement | null) => {
@@ -124,7 +165,7 @@ function GameView({ fontFamily }: { fontFamily: string }) {
   return (
     <>
       <canvas ref={attach} className="rift-canvas" />
-      {game ? <Overlay game={game} /> : null}
+      {game ? <Overlay game={game} cloud={cloud} /> : null}
     </>
   );
 }

@@ -3436,3 +3436,127 @@
     grid-row: 2;
   }
 }
+
+/* ============================ ĐỒNG BỘ TÀI KHOẢN =========================== */
+
+.rift-cloud-gate {
+  padding: 16px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+  overflow: auto;
+}
+
+.rift-cloud-panel {
+  width: 720px;
+  color: var(--ink);
+}
+
+.rift-cloud-panel > p {
+  margin: 8px 0 12px;
+  line-height: 1.45;
+}
+
+.rift-cloud-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.rift-cloud-card {
+  padding: 12px 14px;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  background: #fffaf0;
+}
+
+.rift-cloud-card h3 {
+  margin: 0 0 2px;
+}
+
+.rift-cloud-name {
+  margin: 0 0 6px;
+  font-weight: 800;
+  color: #8a4b12;
+}
+
+.rift-cloud-card ul {
+  margin: 0 0 6px;
+  padding-left: 18px;
+  line-height: 1.5;
+}
+
+.rift-cloud-error {
+  margin: 0 0 10px;
+  padding: 4px 12px;
+  border: 2px solid #b3403f;
+  border-radius: 12px;
+  background: #ffe1df;
+  color: #8f2f2e;
+  font-weight: 700;
+}
+
+.rift-cloud-live {
+  z-index: 40;
+  pointer-events: auto;
+}
+
+.rift-cloud-chip {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 12px 3px 10px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: rgba(255, 250, 240, 0.92);
+  box-shadow: 0 3px 0 var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  pointer-events: auto;
+}
+
+.rift-cloud-dot {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #b9b0a2;
+}
+
+.rift-cloud-chip.is-ok .rift-cloud-dot {
+  background: var(--green);
+}
+
+.rift-cloud-chip.is-warn .rift-cloud-dot {
+  background: var(--red);
+}
+
+.rift-cloud-chip a,
+.rift-title-save a {
+  color: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  pointer-events: auto;
+}
+
+.rift-cloud-chip a {
+  color: #8a4b12;
+}
+
+.rift-title-save.is-warn {
+  max-width: min(560px, 92vw);
+  border-radius: 14px;
+  background: rgba(120, 30, 30, 0.72);
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .rift-cloud-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

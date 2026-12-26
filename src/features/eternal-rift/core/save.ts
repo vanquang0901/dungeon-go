@@ -1,6 +1,7 @@
 /**
  * SaveManager: lưu local (GDD 13.1) bằng localStorage, có version để migrate.
  * Tiến trình vĩnh viễn (GDD 10.2) nằm ở đây; nâng cấp trong run không được lưu.
+ * Người chơi đã đăng nhập còn được đồng bộ lên Supabase: xem ../cloud/sync.ts.
  */
 
 import { Rng } from "./rng";
@@ -151,13 +152,24 @@ export function loadSave(): SaveData {
   }
 }
 
+type SaveListener = (save: SaveData) => void;
+let saveListener: SaveListener | null = null;
+
+/** Nơi nghe mọi lần game ghi save (lớp đồng bộ tài khoản); null để gỡ. */
+export function setSaveListener(fn: SaveListener | null) {
+  saveListener = fn;
+}
+
 export function writeSave(save: SaveData) {
+  let ok = true;
   try {
     window.localStorage.setItem(SAVE_KEY, JSON.stringify(save));
-    return true;
   } catch {
-    return false;
+    ok = false;
   }
+  // Báo cả khi máy hết chỗ lưu: bản trên tài khoản vẫn cần được cập nhật.
+  saveListener?.(save);
+  return ok;
 }
 
 export function hasSave() {
