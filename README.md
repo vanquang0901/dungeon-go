@@ -37,7 +37,7 @@ Công cụ kiểm thử (chỉ dùng khi phát triển):
 
 ## Chạy local
 
-Cần Node 24 và pnpm 12.
+Cần Node 26 và pnpm 12.
 
 ```bash
 pnpm install
